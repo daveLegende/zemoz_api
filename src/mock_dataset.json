@@ -1,211 +1,258 @@
 {
-  "organizationsCount": 3,
-  "tournamentsCount": 27,
-  "usersCount": 105,
+  "generatedAt": "2026-09-23T18:49:15.907Z",
+  "credentials": [
+    {
+      "role": "SUPER_ADMIN",
+      "email": "superadmin@petitpoto.pro",
+      "password": "SuperAdmin@2026!",
+      "accountId": "95efcf09-d421-4009-abd4-d628f35b1389"
+    },
+    {
+      "role": "ORGANIZATION_ADMIN",
+      "organization": "ZEMOZ Sports League",
+      "email": "admin.org1@petitpoto.pro",
+      "password": "Admin@2026!",
+      "accountId": "1004544d-b14e-4d69-8c50-6c4bd9d85384"
+    },
+    {
+      "role": "ORGANIZATION_ADMIN",
+      "organization": "Lomé Football Association",
+      "email": "admin.org2@petitpoto.pro",
+      "password": "Admin@2026!",
+      "accountId": "2749f230-6e8d-430f-9728-45a72f395f95"
+    },
+    {
+      "role": "ORGANIZATION_ADMIN",
+      "organization": "Kara Sports Federation",
+      "email": "admin.org3@petitpoto.pro",
+      "password": "Admin@2026!",
+      "accountId": "98d2ad40-c3de-4628-b23d-df27eb612df6"
+    },
+    {
+      "role": "ORGANIZATION_ADMIN",
+      "organization": "Togo Youth Football",
+      "email": "admin.org4@petitpoto.pro",
+      "password": "Admin@2026!",
+      "accountId": "6b18b2f6-3bd1-4cb0-afe4-6c829cd99fc8"
+    },
+    {
+      "role": "ORGANIZATION_ADMIN",
+      "organization": "West Africa Champions",
+      "email": "admin.org5@petitpoto.pro",
+      "password": "Admin@2026!",
+      "accountId": "12b1162b-c40f-4567-a266-6db35ca2bcc4"
+    },
+    {
+      "role": "USER",
+      "email": "user01@petitpoto.pro",
+      "password": "User@2026!",
+      "accountId": "c014bdea-fd58-47f5-a348-8e7cc24a103e"
+    }
+  ],
+  "counts": {
+    "accounts": 36,
+    "organizations": 5,
+    "organizationMembers": 10,
+    "tournaments": 25,
+    "tournamentMembers": 75,
+    "teams": 200,
+    "poules": 50,
+    "players": 1200,
+    "teamPlayers": 1200,
+    "arbitres": 75,
+    "matches": 175,
+    "matchEvents": 300,
+    "bets": 350,
+    "coupons": 25,
+    "couponBets": 50,
+    "tickets": 50,
+    "transactions": 60,
+    "pronostics": 25,
+    "paris": 25,
+    "mvpVotes": 25,
+    "infos": 50,
+    "otp": 10,
+    "forgotpass": 5,
+    "passwords": 10
+  },
   "organizations": [
     {
-      "id": "a2163b1c-ec6f-4d47-8a39-d572ba194d38",
+      "id": "07be585e-d029-4ef9-98cb-b9826f6f0879",
       "name": "ZEMOZ Sports League",
       "slug": "zemoz-sports"
     },
     {
-      "id": "ca91f2bc-fa6f-45d7-992d-9529c88f950b",
+      "id": "3943e0fc-11f8-4291-ad15-44767abf2710",
       "name": "Lomé Football Association",
-      "slug": "lome-fa"
+      "slug": "lome-football"
     },
     {
-      "id": "d5aa61b4-9c1b-45ef-9268-76fbf43127fe",
-      "name": "West Africa Champions Cup",
-      "slug": "wacc-org"
+      "id": "208a366f-3f18-4116-b98c-8e75d0769036",
+      "name": "Kara Sports Federation",
+      "slug": "kara-sports"
+    },
+    {
+      "id": "5a59c079-79a2-40d9-b4c4-aaad010aef47",
+      "name": "Togo Youth Football",
+      "slug": "togo-youth"
+    },
+    {
+      "id": "049df0e9-7e62-488c-9527-cbe5f5f41cb9",
+      "name": "West Africa Champions",
+      "slug": "west-africa-champions"
     }
   ],
-  "tournamentsSample": [
+  "tournaments": [
     {
-      "id": "390a2d15-24fe-4582-9486-8168f09691ed",
-      "name": "ZEMOZ Trophy - Édition 2024",
-      "slug": "zemoz-trophy-ed1",
-      "org": "ZEMOZ Sports League"
+      "id": "7601c52e-171a-47bc-b20f-1a01d2a24871",
+      "name": "Coupe Nationale ZEMOZ Sports League 2026",
+      "slug": "zemoz-sports-coupe-nationale-2026",
+      "organizationId": "07be585e-d029-4ef9-98cb-b9826f6f0879"
     },
     {
-      "id": "20cabf50-28f3-4215-b08c-78617bcff6d8",
-      "name": "ZEMOZ Trophy - Édition 2025",
-      "slug": "zemoz-trophy-ed2",
-      "org": "ZEMOZ Sports League"
+      "id": "f3d9f692-5451-4757-b471-d962e26961d3",
+      "name": "Champions Trophy ZEMOZ Sports League 2026",
+      "slug": "zemoz-sports-champions-trophy-2026",
+      "organizationId": "07be585e-d029-4ef9-98cb-b9826f6f0879"
     },
     {
-      "id": "fb9d1cbf-9480-4992-ad3f-2fa312d77592",
-      "name": "ZEMOZ Trophy - Édition 2026",
-      "slug": "zemoz-trophy-ed3",
-      "org": "ZEMOZ Sports League"
+      "id": "7ad4bdfb-7cfb-437d-aad6-8079dcbe9f29",
+      "name": "Youth Cup ZEMOZ Sports League 2026",
+      "slug": "zemoz-sports-youth-cup-2026",
+      "organizationId": "07be585e-d029-4ef9-98cb-b9826f6f0879"
     },
     {
-      "id": "ef061b32-f11b-48bd-bae2-177b0346dbef",
-      "name": "ZEMOZ Junior Cup - Saison 1",
-      "slug": "zemoz-junior-ed1",
-      "org": "ZEMOZ Sports League"
+      "id": "a45002cb-4987-4cc8-9c7a-3ca0ba02b2ae",
+      "name": "Corporate League ZEMOZ Sports League 2026",
+      "slug": "zemoz-sports-corporate-league-2026",
+      "organizationId": "07be585e-d029-4ef9-98cb-b9826f6f0879"
     },
     {
-      "id": "a1dede8c-71e3-4125-a43a-24ff27e378c3",
-      "name": "ZEMOZ Junior Cup - Saison 2",
-      "slug": "zemoz-junior-ed2",
-      "org": "ZEMOZ Sports League"
+      "id": "f9d84770-aee5-4020-a7d1-725bdf17c674",
+      "name": "Super Cup ZEMOZ Sports League 2026",
+      "slug": "zemoz-sports-super-cup-2026",
+      "organizationId": "07be585e-d029-4ef9-98cb-b9826f6f0879"
     },
     {
-      "id": "91fa40ab-1f00-4edd-a7f5-86edda174545",
-      "name": "ZEMOZ Junior Cup - Saison 3",
-      "slug": "zemoz-junior-ed3",
-      "org": "ZEMOZ Sports League"
+      "id": "09399b6a-c831-437f-9ea8-7d4812fa65de",
+      "name": "Coupe Nationale Lomé Football Association 2026",
+      "slug": "lome-football-coupe-nationale-2026",
+      "organizationId": "3943e0fc-11f8-4291-ad15-44767abf2710"
     },
     {
-      "id": "c032dbb5-d765-4fab-b3a3-3999c8464e6a",
-      "name": "ZEMOZ Corporate League - Édition Printemps",
-      "slug": "zemoz-corp-ed1",
-      "org": "ZEMOZ Sports League"
+      "id": "68ca74b5-5cf4-4273-b4f9-982eafa1a98f",
+      "name": "Champions Trophy Lomé Football Association 2026",
+      "slug": "lome-football-champions-trophy-2026",
+      "organizationId": "3943e0fc-11f8-4291-ad15-44767abf2710"
     },
     {
-      "id": "2eccc9e6-a790-47ae-9124-d3fd1fdb86d6",
-      "name": "ZEMOZ Corporate League - Édition Été",
-      "slug": "zemoz-corp-ed2",
-      "org": "ZEMOZ Sports League"
+      "id": "451503a1-7fe3-4e59-97b5-247aef77552a",
+      "name": "Youth Cup Lomé Football Association 2026",
+      "slug": "lome-football-youth-cup-2026",
+      "organizationId": "3943e0fc-11f8-4291-ad15-44767abf2710"
     },
     {
-      "id": "1388ee20-39c5-432c-b5c1-0278b7a887ba",
-      "name": "ZEMOZ Corporate League - Édition Hiver",
-      "slug": "zemoz-corp-ed3",
-      "org": "ZEMOZ Sports League"
-    }
-  ],
-  "usersSample": [
-    {
-      "id": "d6be5be4-a5a4-47c3-9aa7-bd7f885ffaea",
-      "name": "Kodjo Amouzou",
-      "email": "kodjo.amouzou1@gmail.com",
-      "solde": 16619
+      "id": "84024d27-e88f-4b72-8e1e-94d2c4e73ff8",
+      "name": "Corporate League Lomé Football Association 2026",
+      "slug": "lome-football-corporate-league-2026",
+      "organizationId": "3943e0fc-11f8-4291-ad15-44767abf2710"
     },
     {
-      "id": "40a233d5-14c5-4888-8626-4211df40a84a",
-      "name": "Komla Kpogholou",
-      "email": "komla.kpogholou2@gmail.com",
-      "solde": 36431
+      "id": "6cb543e6-6b13-4f10-b72f-410d9f83e361",
+      "name": "Super Cup Lomé Football Association 2026",
+      "slug": "lome-football-super-cup-2026",
+      "organizationId": "3943e0fc-11f8-4291-ad15-44767abf2710"
     },
     {
-      "id": "0340248b-f89e-466d-a76a-eb71b28bb414",
-      "name": "Kossi Kodjo",
-      "email": "kossi.kodjo3@gmail.com",
-      "solde": 30552
+      "id": "ba6b7114-eea4-42ad-896c-1d27233b5ffb",
+      "name": "Coupe Nationale Kara Sports Federation 2026",
+      "slug": "kara-sports-coupe-nationale-2026",
+      "organizationId": "208a366f-3f18-4116-b98c-8e75d0769036"
     },
     {
-      "id": "a1c2ad43-d922-4f5d-a92a-e0281f268626",
-      "name": "Yao Wome",
-      "email": "yao.wome4@gmail.com",
-      "solde": 32371
+      "id": "5c939700-83f4-4e1f-b9ca-46e83666bc86",
+      "name": "Champions Trophy Kara Sports Federation 2026",
+      "slug": "kara-sports-champions-trophy-2026",
+      "organizationId": "208a366f-3f18-4116-b98c-8e75d0769036"
     },
     {
-      "id": "30cb253c-fef4-44e5-9ff8-06d4da3935af",
-      "name": "Afi Sunu",
-      "email": "afi.sunu5@gmail.com",
-      "solde": 8515
+      "id": "67df5d56-3a04-4577-8e60-971ee04114c9",
+      "name": "Youth Cup Kara Sports Federation 2026",
+      "slug": "kara-sports-youth-cup-2026",
+      "organizationId": "208a366f-3f18-4116-b98c-8e75d0769036"
     },
     {
-      "id": "b8e6c98c-6139-4634-8bb1-5f40aa6ef97b",
-      "name": "Ama Song",
-      "email": "ama.song6@gmail.com",
-      "solde": 2818
+      "id": "c11252ee-6102-404c-80f8-656637166ac7",
+      "name": "Corporate League Kara Sports Federation 2026",
+      "slug": "kara-sports-corporate-league-2026",
+      "organizationId": "208a366f-3f18-4116-b98c-8e75d0769036"
     },
     {
-      "id": "a62b6db9-fbcc-44c5-8d11-9dba0aa5c3c1",
-      "name": "Akossiwa Lawson",
-      "email": "akossiwa.lawson7@gmail.com",
-      "solde": 20480
+      "id": "460984af-26a4-40ef-8137-e0911a313911",
+      "name": "Super Cup Kara Sports Federation 2026",
+      "slug": "kara-sports-super-cup-2026",
+      "organizationId": "208a366f-3f18-4116-b98c-8e75d0769036"
     },
     {
-      "id": "3d8f4fbd-ba64-4b94-a90d-6379c062429a",
-      "name": "Adjo Doe",
-      "email": "adjo.doe8@gmail.com",
-      "solde": 28740
+      "id": "782236cb-cb46-4c90-8c1c-fa8f130846d0",
+      "name": "Coupe Nationale Togo Youth Football 2026",
+      "slug": "togo-youth-coupe-nationale-2026",
+      "organizationId": "5a59c079-79a2-40d9-b4c4-aaad010aef47"
     },
     {
-      "id": "9136bed9-4abf-4144-9b6d-7371839df3a2",
-      "name": "Abra Adebayor",
-      "email": "abra.adebayor9@gmail.com",
-      "solde": 6879
+      "id": "41ed9e81-4fcc-4e85-916b-fcd3e31d6c32",
+      "name": "Champions Trophy Togo Youth Football 2026",
+      "slug": "togo-youth-champions-trophy-2026",
+      "organizationId": "5a59c079-79a2-40d9-b4c4-aaad010aef47"
     },
     {
-      "id": "34ba76cd-93c0-43ab-9059-34bb36abf81c",
-      "name": "Emmanuel Ayite",
-      "email": "emmanuel.ayite10@gmail.com",
-      "solde": 5189
-    }
-  ],
-  "teamsSample": [
-    {
-      "id": "0c71ee6b-7d36-48ec-aa2f-38fe27136a98",
-      "name": "AS Togo-Port",
-      "poule": "Poule A"
+      "id": "55664427-5d0a-4756-8e1c-af5599d65468",
+      "name": "Youth Cup Togo Youth Football 2026",
+      "slug": "togo-youth-youth-cup-2026",
+      "organizationId": "5a59c079-79a2-40d9-b4c4-aaad010aef47"
     },
     {
-      "id": "b2e01c02-9aa1-4e96-8818-f90883472bc3",
-      "name": "Etoile Filante",
-      "poule": "Poule A"
+      "id": "18f544dd-0d90-49ca-a73b-b709f02b1354",
+      "name": "Corporate League Togo Youth Football 2026",
+      "slug": "togo-youth-corporate-league-2026",
+      "organizationId": "5a59c079-79a2-40d9-b4c4-aaad010aef47"
     },
     {
-      "id": "b01fa1e1-6af4-40d8-941a-bd65330461d5",
-      "name": "Dynamic Togolais",
-      "poule": "Poule A"
+      "id": "54be8d82-26be-4539-b849-ad9480673622",
+      "name": "Super Cup Togo Youth Football 2026",
+      "slug": "togo-youth-super-cup-2026",
+      "organizationId": "5a59c079-79a2-40d9-b4c4-aaad010aef47"
     },
     {
-      "id": "0305709e-f580-4413-9506-081de8385fca",
-      "name": "Semassi FC",
-      "poule": "Poule A"
+      "id": "fd1277a8-c7ce-4bd5-891e-840a26750f3d",
+      "name": "Coupe Nationale West Africa Champions 2026",
+      "slug": "west-africa-champions-coupe-nationale-2026",
+      "organizationId": "049df0e9-7e62-488c-9527-cbe5f5f41cb9"
     },
     {
-      "id": "3e1cc075-e63b-419c-a291-53be5ec5d395",
-      "name": "ASKO de Kara",
-      "poule": "Poule B"
+      "id": "c4a4b84b-f2e8-4d3a-9639-d8a147bd2d9b",
+      "name": "Champions Trophy West Africa Champions 2026",
+      "slug": "west-africa-champions-champions-trophy-2026",
+      "organizationId": "049df0e9-7e62-488c-9527-cbe5f5f41cb9"
     },
     {
-      "id": "99bf81fe-9c87-4c4b-b5b3-b9262695388f",
-      "name": "Gomido FC",
-      "poule": "Poule B"
+      "id": "41bdf259-16fc-4c7c-a3cc-3f328632401b",
+      "name": "Youth Cup West Africa Champions 2026",
+      "slug": "west-africa-champions-youth-cup-2026",
+      "organizationId": "049df0e9-7e62-488c-9527-cbe5f5f41cb9"
     },
     {
-      "id": "f42c5a0c-8442-4722-ac7e-5bbc6098d7dd",
-      "name": "Koroki Metete",
-      "poule": "Poule B"
+      "id": "0930bc93-95fc-415e-861c-5247772fdbc8",
+      "name": "Corporate League West Africa Champions 2026",
+      "slug": "west-africa-champions-corporate-league-2026",
+      "organizationId": "049df0e9-7e62-488c-9527-cbe5f5f41cb9"
     },
     {
-      "id": "5b7cb166-36ef-43a0-8cb8-13151089c5b7",
-      "name": "Entente II",
-      "poule": "Poule B"
-    }
-  ],
-  "matchesSample": [
-    {
-      "id": "866fae53-2c03-4f7b-830b-e22e95e8a57d",
-      "type": "PHASE DE POULE",
-      "teams": "AS Togo-Port vs Etoile Filante",
-      "score": {
-        "away": 1,
-        "home": 2
-      }
-    },
-    {
-      "id": "93a8ac6e-e5ad-48e5-9f5f-cf1f82f35d6e",
-      "type": "PHASE DE POULE",
-      "teams": "Dynamic Togolais vs Semassi FC",
-      "score": {
-        "away": 0,
-        "home": 0
-      }
-    },
-    {
-      "id": "93d78d00-b262-4943-9334-cc6810a15c2a",
-      "type": "1/2 FINALE",
-      "teams": "AS Togo-Port vs ASKO de Kara",
-      "score": {
-        "away": 1,
-        "home": 1
-      }
+      "id": "299e3a6c-2a08-4d90-b3a3-10b79553b7fb",
+      "name": "Super Cup West Africa Champions 2026",
+      "slug": "west-africa-champions-super-cup-2026",
+      "organizationId": "049df0e9-7e62-488c-9527-cbe5f5f41cb9"
     }
   ]
 }
+

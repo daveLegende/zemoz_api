@@ -1,0 +1,84 @@
+CONTEXTE
+Je travaille sur un backend NestJS/TypeORM (architecture hexagonale : domain / app / adapter / framework) pour une app de gestion de tournois avec paris à coupons. Le système est multi-tournoi, avec un solde utilisateur UNIQUE (AccountEntity.solde) — ça, on ne le change PAS.
+
+Le problème : quand un utilisateur mise sur un coupon, son solde est débité mais l'argent ne va nulle part. Quand un coupon gagne, l'utilisateur est crédité mais rien n'est débité en face. Résultat : aucune organisation n'a de trésorerie réelle, et rien n'empêche un tournoi de "devoir" payer plus qu'il n'a encaissé.
+
+De plus, le système d'autorisation est incohérent : il existe un système MODERNE (AccountGuard + @RequireRole, basé sur AccountEntity.platformRole: PlatformRole.USER | PlatformRole.SUPER_ADMIN, voir account/adapter/guard/account.guard.ts et account/adapter/guard/require-role.decorator.ts), mais une grande partie du code utilise encore deux guards LEGACY : AdminGuard (admin/adapter/guard/auth.guard.ts, s'appuie sur IAdminRepository/AdminEntity, un système d'auth séparé et obsolète) et UserGuard (user/adapter/guard/auth.guard.ts, s'appuie sur IUserRepository/UserEntity). Ces deux guards doivent disparaître complètement au profit du système moderne.
+
+OBJECTIF
+1. Introduire un compte de trésorerie PAR ORGANISATION (pas par tournoi, pas par utilisateur), avec un système d'écriture double (débit utilisateur ↔ crédit organisation, et inversement au paiement), plus un suivi de l'exposition ouverte (gains potentiels non réglés) pour servir de garde-fou.
+2. Éliminer entièrement AdminGuard et UserGuard du code et les remplacer partout par AccountGuard + @RequireRole({ platformRole: ... }), en particulier pour forcer que SEUL un compte avec platformRole: SUPER_ADMIN puisse créer/modifier une transaction (dépôt/retrait).
+
+FICHIERS EXISTANTS À CONNAÎTRE
+- src/organization/framework/database/schema/organization.entity.ts (OrganizationEntity : id, name, slug, tournois[], members[] — AUCUN champ financier actuellement)
+- src/tournoi/framework/database/schema/tournoi.entity.ts (TournoiEntity a un ManyToOne vers OrganizationEntity, nullable)
+- src/account/framework/database/schema/account.entity.ts (AccountEntity.solde — solde utilisateur unique, NE PAS MODIFIER)
+- src/account/adapter/guard/account.guard.ts (AccountGuard — guard moderne, à utiliser partout désormais)
+- src/account/adapter/guard/require-role.decorator.ts (@RequireRole({ platformRole, organizationRole, tournoiRole }) — decorator moderne)
+- src/account/domain/account.enum.ts (PlatformRole.USER, PlatformRole.SUPER_ADMIN)
+- src/tournoiCoupon/adapter/module/tournoi_coupon.service.ts :
+  - méthode add() (ligne ~80) : débite userExisted.solde, crée le TournoiCoupon lié à tournoiCouponEntity.tournoi. N'utilise PAS de transaction DB (dataSource.transaction) actuellement — bug à corriger aussi.
+  - méthode settleCoupons (contient la logique de règlement, autour des lignes 380-539) : utilise déjà `this.dataSource.transaction(async (manager) => {...})` avec verrous pessimistic_write sur TournoiCouponEntity et UserEntity — garder ce pattern.
+  - méthode payoutUser() (ligne ~542) : crédite user.solde += gains dans une transaction avec verrou pessimistic_write, sans jamais débiter d'organisation.
+- src/transactions/adapter/module/transac.controller.ts : gère uniquement DEPOT/RETRAIT au niveau utilisateur (dépôts/retraits mobile money). Utilise actuellement AdminGuard sur POST/PATCH et UserGuard,AdminGuard sur DELETE. Contient un endpoint POST "user-transaction" (méthode userTransac) déjà désactivé côté service (return vide) et gardé par UserGuard — à SUPPRIMER entièrement (route + méthode dans le service et dans l'interface ITransactionController), il ne doit plus être possible pour un utilisateur normal de créer une transaction.
+- Guards legacy à supprimer après migration complète : admin/adapter/guard/auth.guard.ts (AdminGuard) et user/adapter/guard/auth.guard.ts (UserGuard).
+- Fichiers utilisant actuellement AdminGuard et/ou UserGuard, à migrer un par un (liste exhaustive trouvée par grep) :
+  - admin/adapter/module/admin/admin.controller.ts
+  - arbitre/adapter/module/arbitre.controller.ts
+  - bet/adapter/module/bet.controller.ts
+  - couponBet/adapter/module/coupon_bet.controller.ts
+  - infos/adapter/module/info.controller.ts
+  - matchEvents/adapter/module/match.event.controller.ts
+  - otp/adapter/module/otp.controller.ts
+  - player/adapter/module/player.controller.ts
+  - poule/adapter/module/poule.controller.ts
+  - team/adapter/module/team.controller.ts
+  - tournoiCoupon/adapter/module/tournoi_coupon.controller.ts
+  - tournoiCouponBet/adapter/module/tournoi_coupon_bet.controller.ts
+  - transactions/adapter/module/transac.controller.ts
+  - user/adapter/module/user/user.controller.ts
+
+TÂCHES À RÉALISER
+
+1. Créer une nouvelle entité OrganizationAccountEntity (nouveau module `organizationAccount`, même structure hexagonale que les modules existants : domain/app/adapter/framework) :
+   - id (uuid)
+   - organization: OneToOne vers OrganizationEntity
+   - tresorerie: decimal, default 0  (encaissé net : mises + tickets - gains payés)
+   - expositionOuverte: decimal, default 0  (somme des gains potentiels des coupons PENDING liés à cette organisation)
+   - timestamps (extends ATimestamp comme les autres entités du repo)
+   Générer aussi la migration TypeORM correspondante (regarder src/migrations/ pour le style existant), et créer automatiquement un OrganizationAccountEntity (tresorerie=0) à la création de chaque OrganizationEntity.
+
+2. Modifier TournoiCouponService.add() :
+   - Envelopper toute la méthode dans this.dataSource.transaction(async (manager) => {...}) (elle ne l'est pas actuellement — corriger ce manque d'atomicité en même temps).
+   - Après le débit de userExisted.solde, récupérer avec lock pessimistic_write le OrganizationAccountEntity lié à detectedTournoiEntity.organization.
+   - Si aucune organisation n'est trouvée sur le tournoi, lever une BadRequestException explicite (ne pas laisser passer silencieusement comme le `if (detectedTournoiEntity)` actuel).
+   - organizationAccount.tresorerie += amount (la mise est encaissée)
+   - organizationAccount.expositionOuverte += (gains - amount) (le gain net qui serait dû si le coupon gagne)
+   - Sauvegarder avant de committer.
+
+3. Modifier payoutUser() :
+   - Dans la même transaction déjà présente, récupérer avec lock pessimistic_write le OrganizationAccountEntity de lockedCoupon.tournoi.organization.
+   - Vérifier organizationAccount.tresorerie >= gains. Si insuffisant, logger une erreur critique et NE PAS payer automatiquement (à voir : soit throw pour bloquer et alerter un admin, soit marquer le coupon dans un état "EN_ATTENTE_TRESORERIE" — proposer les deux options dans le code avec un commentaire, je trancherai).
+   - Si suffisant : organizationAccount.tresorerie -= gains, organizationAccount.expositionOuverte -= (gains - lockedCoupon.amount), sauvegarder, PUIS créditer user.solde += gains comme avant.
+
+4. Dans settleCoupons(), sur la branche où le coupon passe à TournoiCouponState.LOOSE (autour de `lockedCoupon.etat = TournoiCouponState.LOOSE`) :
+   - Récupérer et débiter organizationAccount.expositionOuverte -= (lockedCoupon.gains - lockedCoupon.amount) (la mise reste acquise à l'organisation, déjà comptée en trésorerie depuis add(), donc on ne touche qu'à l'exposition).
+
+5. Ajouter un endpoint admin GET simple (dans le contrôleur organizationAccount) pour lire { tresorerie, expositionOuverte, disponible: tresorerie - expositionOuverte } d'une organisation donnée — sert de dashboard minimal.
+
+6. Vérifier/corriger la méthode remove() de TournoiCouponService (soft delete d'un coupon) : actuellement elle ne rembourse ni l'utilisateur ni ne rétablit l'exposition de l'organisation. Ajouter ce remboursement pour un coupon encore PENDING.
+
+7. MIGRATION COMPLÈTE DES GUARDS D'AUTORISATION :
+   a) Pour chacun des fichiers listés ci-dessus dans "FICHIERS EXISTANTS À CONNAÎTRE", remplacer @UseGuards(AdminGuard) et/ou @UseGuards(UserGuard) par @UseGuards(AccountGuard) + un décorateur @RequireRole({ platformRole: ... }) approprié :
+      - Un usage d'AdminGuard seul → @RequireRole({ platformRole: PlatformRole.SUPER_ADMIN })
+      - Un usage combiné @UseGuards(UserGuard, AdminGuard) → analyser l'intention réelle de l'endpoint : si l'action doit être accessible à un utilisateur normal ET à un super admin (ex: suppression de sa propre ressource), utiliser @RequireRole({ platformRole: [PlatformRole.USER, PlatformRole.SUPER_ADMIN] }) ; si l'action doit être réservée aux organisateurs (ex: gestion de coupons dans tournoiCoupon.controller.ts et tournoiCouponBet.controller.ts), envisager plutôt organizationRole ou tournoiRole via RequireRoleOptions si le contexte de la route contient un organizationId/tournoiId, et proposer ton analyse en commentaire avant de trancher.
+      - Un endpoint avec un simple @UseGuards(UserGuard) sans AdminGuard → @RequireRole({ platformRole: PlatformRole.USER }) ou simplement @UseGuards(AccountGuard) seul si tout compte connecté suffit.
+      - Cas spécifique transactions : POST et PATCH sur transac.controller.ts → @RequireRole({ platformRole: PlatformRole.SUPER_ADMIN }) strictement, aucun accès USER. Supprimer complètement l'endpoint POST "user-transaction" (route, méthode userTransac dans TransactionService et dans ITransactionController).
+   b) Une fois TOUS les usages migrés et vérifiés (grep "AdminGuard\|UserGuard" ne doit plus rien retourner en dehors des fichiers guard eux-mêmes), supprimer purement et simplement les fichiers admin/adapter/guard/auth.guard.ts et user/adapter/guard/auth.guard.ts, ainsi que leurs imports/exports résiduels (module admin/adapter/module/*.module.ts, user/adapter/module/*.module.ts, etc.) et les providers IAdminRepository/IUserRepository s'ils ne sont plus utilisés ailleurs que par ces guards.
+   c) Vérifier que chaque module NestJS important AccountGuard a bien AccountGuard dans ses providers/imports (voir account/adapter/guard/account-guard.module.ts pour le pattern existant).
+
+CONTRAINTES
+- Respecter le style hexagonal du repo (domain/app/adapter/framework, interfaces IXxxRepository, factories XxxFactory).
+- Toujours utiliser des verrous pessimistic_write dans les transactions financières, comme le fait déjà le code existant pour éviter les races.
+- Ne pas modifier AccountEntity.solde ni la logique métier des modules transactions/ (dépôts/retraits) — seule leur PROTECTION (guards) change.
+- Écrire les nouveaux fichiers/entités en TypeScript, cohérents avec les conventions déjà en place (nommage, décorateurs

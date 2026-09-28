@@ -25,14 +25,17 @@ import { IAdminController, IAdminService } from '../../../app/module';
 import { Admin } from '../../../domain';
 import { AdminFactory } from '../../admin.factory';
 import { DocAdminOutputDto, AdminAccountDto, UpdateAdminDTO, ChangeAdminPasswordDTO } from '../../dto';
-import { AdminGuard } from '../../guard/auth.guard';
+import { AccountGuard } from '../../../../account/adapter/guard/account.guard';
+import { RequireRole } from '../../../../account/adapter/guard/require-role.decorator';
+import { PlatformRole } from '../../../../account/domain/account.enum';
 import { Coupon } from '../../../../coupon/domain';
 import { TournoiCoupon } from '../../../../tournoiCoupon/domain';
 import { PaginationQueryDTO } from '../../../../_shared/adapter/dto';
 import { PaginatedResult, mapPaginated } from '../../../../_shared/domain/pagination';
 
 @ApiTags('Admins management')
-@UseGuards(AdminGuard)
+@UseGuards(AccountGuard)
+@RequireRole({ platformRole: PlatformRole.SUPER_ADMIN })
 @ApiBearerAuth()
 @Controller('admins')
 export class AdminController implements IAdminController {

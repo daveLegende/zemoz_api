@@ -18,8 +18,12 @@ import { ITournoiCouponService } from '../../../tournoiCoupon/app/module';
 import { IMatchRepository, MatchType } from '../../../match/domain';
 import { IPlayerRepository, ITeamPlayerRepository } from '../../../player/domain';
 import { TournoiCouponEntity } from '../../../tournoiCoupon/framework/schema/tournoi_coupon.entity';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { UserEntity } from '../../../user/framework/database/schema/user.entity';
+import { TournoiEntity } from '../../../tournoi/framework/database/schema/tournoi.entity';
+import { OrganizationAccountEntity } from '../../../organizationAccount/framework/database/schema/organization_account.entity';
+import { TournoiCouponBetEntity } from '../../../tournoiCouponBet/framework/schema/tournoi_coupon_bet.entity';
+import { asMoney } from '../../../organizationAccount/domain';
 
 import { TournoiCouponGateway } from './tournoi_coupon.gateway';
 import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_shared/domain/pagination';
@@ -91,9 +95,7 @@ export class TournoiCouponService implements ITournoiCouponService {
 
     let totalOdds = 1;
     let detectedTournoiId: string | null = null;
-    let detectedTournoiEntity: any = null;
 
-    // Vérification des bets et calcul des cotes
     const betsEntities: TournoiCouponBet[] = [];
     for (const cp of tournoiCouponBets) {
       // @ts-ignore
@@ -104,29 +106,25 @@ export class TournoiCouponService implements ITournoiCouponService {
       });
       if (!betExisted) throw new NotFoundException('Bet non trouvé');
 
-      // Déduire/vérifier le tournoi à partir du bet
       const betTournoi = betExisted.competition || betExisted.match?.tournoi;
       if (!detectedTournoiId && betTournoi?.id) {
         detectedTournoiId = betTournoi.id;
-        detectedTournoiEntity = betTournoi;
       }
 
       if (betTournoi && detectedTournoiId && betTournoi.id !== detectedTournoiId) {
         throw new BadRequestException("Tous les paris d'un coupon doivent appartenir au même tournoi");
       }
 
-      // Vérification que le betting est activé pour ce tournoi
       if (betTournoi && betTournoi.bettingEnabled === false) {
         throw new BadRequestException(`Les paris sont désactivés pour le tournoi "${betTournoi.name || betTournoi.id}"`);
       }
 
-      // Vérification des options sélectionnées
       for (const key of Object.keys(cp.selectedOptions)) {
         if (!(key in betExisted.odds))
           throw new BadRequestException(`Option ${key} invalide pour ce bet`);
       }
 
-      const selectedOdds = Object.values(cp.selectedOptions)[0]; // Prendre la première sélection
+      const selectedOdds = Object.values(cp.selectedOptions)[0];
       totalOdds *= selectedOdds;
 
       betsEntities.push({
@@ -136,29 +134,62 @@ export class TournoiCouponService implements ITournoiCouponService {
       } as TournoiCouponBet);
     }
 
+    if (!detectedTournoiId) {
+      throw new BadRequestException("Le coupon doit être rattaché à un tournoi d'une organisation");
+    }
+
     const gains = totalOdds * amount;
 
-    // Débiter le solde utilisateur
-    userExisted.solde -= amount;
-    await this.userRepository.users.update(userExisted);
+    return await this.dataSource.transaction(async (manager) => {
+      const lockedUser = await manager
+        .createQueryBuilder(UserEntity, 'u')
+        .setLock('pessimistic_write')
+        .where('u.id = :id', { id: userExisted.id })
+        .getOne();
 
-    // Création du coupon
-    const tournoiCouponEntity = await this.tournoiCouponsRepository.tournoiCoupons.create(
-      await TournoiCouponFactory.create({ ...data, totalOdds, gains } as any, userExisted),
-    );
+      if (!lockedUser) throw new NotFoundException('Utilisateur non trouvé');
+      if (amount > asMoney(lockedUser.solde)) {
+        throw new BadRequestException('Solde insuffisant');
+      }
 
-    if (detectedTournoiEntity) {
-      tournoiCouponEntity.tournoi = detectedTournoiEntity;
-      await this.tournoiCouponsRepository.tournoiCoupons.update(tournoiCouponEntity);
-    }
+      const tournoi = await manager.findOne(TournoiEntity, {
+        where: { id: detectedTournoiId },
+        relations: { organization: true },
+      });
+      if (!tournoi?.organization?.id) {
+        throw new BadRequestException("Le tournoi n'est rattaché à aucune organisation");
+      }
 
-    // Création des CouponBets
-    for (const cp of betsEntities) {
-      cp.tournoiCoupon = tournoiCouponEntity;
-      await this.tcpRepository.tournoiCouponBets.create(cp);
-    }
+      const organizationAccount = await this.lockOrganizationAccount(
+        manager,
+        tournoi.organization.id,
+      );
 
-    return tournoiCouponEntity;
+      lockedUser.solde = asMoney(lockedUser.solde) - amount;
+      organizationAccount.tresorerie = asMoney(organizationAccount.tresorerie) + amount;
+      organizationAccount.expositionOuverte =
+        asMoney(organizationAccount.expositionOuverte) + (gains - amount);
+
+      await manager.save(lockedUser);
+      await manager.save(organizationAccount);
+
+      const created = manager.create(
+        TournoiCouponEntity,
+        await TournoiCouponFactory.create({ ...data, totalOdds, gains } as any, lockedUser),
+      );
+      created.tournoi = tournoi;
+      const tournoiCouponEntity = await manager.save(created);
+
+      for (const cp of betsEntities) {
+        const betRow = manager.create(TournoiCouponBetEntity, {
+          ...cp,
+          tournoiCoupon: tournoiCouponEntity,
+        } as TournoiCouponBetEntity);
+        await manager.save(betRow);
+      }
+
+      return tournoiCouponEntity;
+    });
   }
 
   // Modifier un coupon
@@ -197,21 +228,62 @@ export class TournoiCouponService implements ITournoiCouponService {
 
   /* ================= REMOVE (Soft Delete) ================= */
   async remove(id: string): Promise<boolean> {
-    const coupon = await this.tournoiCouponsRepository.tournoiCoupons.findOne({
-      where: { id },
-      relations: { tournoiCouponBets: true },
-    });
-    if (!coupon) {
-      this.logger.warn(`remove: TournoiCoupon ${id} non trouvé`);
-      return false;
+    try {
+      return await this.dataSource.transaction(async (manager) => {
+        const lockedCoupon = await manager
+          .createQueryBuilder(TournoiCouponEntity, 'c')
+          .setLock('pessimistic_write')
+          .where('c.id = :id', { id })
+          .getOne();
+
+        if (!lockedCoupon) {
+          this.logger.warn(`remove: TournoiCoupon ${id} non trouvé`);
+          return false;
+        }
+
+        if (lockedCoupon.isDeleted) {
+          return true;
+        }
+
+        if (lockedCoupon.etat === TournoiCouponState.PENDING && !lockedCoupon.isPaid) {
+          const couponRel = await manager.findOne(TournoiCouponEntity, {
+            where: { id },
+            relations: { user: true, tournoi: { organization: true } },
+          });
+          const userId = couponRel?.user?.id;
+          if (userId) {
+            const lockedUser = await manager
+              .createQueryBuilder(UserEntity, 'u')
+              .setLock('pessimistic_write')
+              .where('u.id = :id', { id: userId })
+              .getOne();
+            if (lockedUser) {
+              lockedUser.solde = asMoney(lockedUser.solde) + asMoney(lockedCoupon.amount);
+              await manager.save(lockedUser);
+            }
+          }
+
+          const organizationId = couponRel?.tournoi?.organization?.id;
+          if (organizationId) {
+            const organizationAccount = await this.lockOrganizationAccount(manager, organizationId);
+            const stake = asMoney(lockedCoupon.amount);
+            const gains = asMoney(lockedCoupon.gains);
+            organizationAccount.tresorerie = asMoney(organizationAccount.tresorerie) - stake;
+            organizationAccount.expositionOuverte =
+              asMoney(organizationAccount.expositionOuverte) - (gains - stake);
+            await manager.save(organizationAccount);
+          }
+        }
+
+        lockedCoupon.isDeleted = true;
+        await manager.save(lockedCoupon);
+        this.logger.log(`🗑️ TournoiCoupon ${id} marqué comme supprimé (soft delete)`);
+        return true;
+      });
+    } catch (error) {
+      this.logger.error(error.message, 'ERROR::TournoiCouponService.remove');
+      throw error;
     }
-
-    // Soft delete au lieu de suppression physique
-    coupon.isDeleted = true;
-    await this.tournoiCouponsRepository.tournoiCoupons.update(coupon);
-
-    this.logger.log(`🗑️ TournoiCoupon ${id} marqué comme supprimé (soft delete)`);
-    return true;
   }
 
   // async checkCoupons(): Promise<void> {
@@ -485,6 +557,15 @@ export class TournoiCouponService implements ITournoiCouponService {
 
             if (hasLost) {
               lockedCoupon.etat = TournoiCouponState.LOOSE;
+              const organizationId = await this.resolveOrganizationId(manager, lockedCoupon.id, coupon);
+              if (organizationId) {
+                const organizationAccount = await this.lockOrganizationAccount(manager, organizationId);
+                const stake = asMoney(lockedCoupon.amount);
+                const gains = asMoney(lockedCoupon.gains);
+                organizationAccount.expositionOuverte =
+                  asMoney(organizationAccount.expositionOuverte) - (gains - stake);
+                await manager.save(organizationAccount);
+              }
               await manager.save(lockedCoupon);
               losersCount++;
 
@@ -542,12 +623,9 @@ export class TournoiCouponService implements ITournoiCouponService {
   private async payoutUser(coupon: TournoiCoupon): Promise<void> {
     try {
       await this.dataSource.transaction(async (manager) => {
-        
-        // ✅ ÉTAPE 1 : Verrouiller le coupon SANS relation (évite le LEFT JOIN + FOR UPDATE)
         const lockedCoupon = await manager.findOne(TournoiCouponEntity, {
           where: { id: coupon.id },
           lock: { mode: 'pessimistic_write' },
-          // ← Pas de relations ici !
         });
 
         if (!lockedCoupon) throw new Error('Coupon introuvable');
@@ -556,17 +634,17 @@ export class TournoiCouponService implements ITournoiCouponService {
           return;
         }
 
-        // ✅ ÉTAPE 2 : Vérifier que le coupon est bien gagnant
-        if (lockedCoupon.etat !== TournoiCouponState.WIN) {
+        if (
+          lockedCoupon.etat !== TournoiCouponState.WIN &&
+          lockedCoupon.etat !== TournoiCouponState.EN_ATTENTE_TRESORERIE
+        ) {
           this.logger.warn(`Coupon non gagnant, état actuel: ${lockedCoupon.etat}`);
           return;
         }
 
-        // ✅ ÉTAPE 3 : Récupérer l'ID utilisateur
         const userId = lockedCoupon.user?.id ?? coupon.user?.id;
         if (!userId) throw new Error('userId introuvable sur le coupon');
 
-        // ✅ ÉTAPE 4 : Verrouiller l'utilisateur séparément
         const user = await manager.findOne(UserEntity, {
           where: { id: userId },
           lock: { mode: 'pessimistic_write' },
@@ -574,10 +652,38 @@ export class TournoiCouponService implements ITournoiCouponService {
 
         if (!user) throw new Error('Utilisateur non trouvé');
 
-        // ✅ ÉTAPE 5 : Effectuer le paiement
-        const gains = lockedCoupon.gains || 0;
-        user.solde += gains;
+        const organizationId = await this.resolveOrganizationId(manager, lockedCoupon.id, coupon);
+        if (!organizationId) {
+          throw new BadRequestException("Le coupon n'est rattaché à aucune organisation");
+        }
+
+        const organizationAccount = await this.lockOrganizationAccount(manager, organizationId);
+        const gains = asMoney(lockedCoupon.gains);
+        const stake = asMoney(lockedCoupon.amount);
+
+        // OPTION A (active, true) : throw pour bloquer et alerter un admin.
+        // OPTION B (false) : marquer EN_ATTENTE_TRESORERIE et ne pas payer.
+        const blockOnInsufficientTreasury = true;
+        if (asMoney(organizationAccount.tresorerie) < gains) {
+          this.logger.error(
+            `CRITIQUE: trésorerie insuffisante pour payer le coupon ${lockedCoupon.id} (org ${organizationId}, tresorerie=${organizationAccount.tresorerie}, gains=${gains})`,
+          );
+          if (blockOnInsufficientTreasury) {
+            throw new BadRequestException('Trésorerie organisation insuffisante pour payer ce coupon');
+          }
+          lockedCoupon.etat = TournoiCouponState.EN_ATTENTE_TRESORERIE;
+          await manager.save(lockedCoupon);
+          return;
+        }
+
+        organizationAccount.tresorerie = asMoney(organizationAccount.tresorerie) - gains;
+        organizationAccount.expositionOuverte =
+          asMoney(organizationAccount.expositionOuverte) - (gains - stake);
+        await manager.save(organizationAccount);
+
+        user.solde = asMoney(user.solde) + gains;
         lockedCoupon.isPaid = true;
+        lockedCoupon.etat = TournoiCouponState.WIN;
 
         await manager.save(user);
         await manager.save(lockedCoupon);
@@ -595,5 +701,39 @@ export class TournoiCouponService implements ITournoiCouponService {
       this.logger.error(`❌ Erreur lors du paiement: ${error.message}`);
       throw error;
     }
+  }
+
+  private async lockOrganizationAccount(
+    manager: EntityManager,
+    organizationId: string,
+  ): Promise<OrganizationAccountEntity> {
+    const organizationAccount = await manager
+      .createQueryBuilder(OrganizationAccountEntity, 'oa')
+      .setLock('pessimistic_write')
+      .where('oa.organization_id = :organizationId', { organizationId })
+      .getOne();
+
+    if (!organizationAccount) {
+      throw new BadRequestException(
+        `Aucun compte de trésorerie pour l'organisation ${organizationId}`,
+      );
+    }
+    return organizationAccount;
+  }
+
+  private async resolveOrganizationId(
+    manager: EntityManager,
+    couponId: string,
+    fallback?: TournoiCoupon,
+  ): Promise<string | null> {
+    const related = await manager.findOne(TournoiCouponEntity, {
+      where: { id: couponId },
+      relations: { tournoi: { organization: true } },
+    });
+    return (
+      related?.tournoi?.organization?.id ||
+      (fallback?.tournoi as TournoiEntity | undefined)?.organization?.id ||
+      null
+    );
   }
 }
