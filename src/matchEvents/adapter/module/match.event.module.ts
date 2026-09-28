@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
-import { AdminAuthApiModule } from '../../../admin/framework/API';
-import { AdminRepositoryModule } from '../../../admin/framework/database/admin.repository.module';
+import { AdminAuthApiModule } from '../../../account/framework/API';
+import { AdminRepositoryModule } from '../../../account/framework/database/admin.repository.module';
 import { ArbitreRepositoryModule } from '../../../arbitre/framework/database/arbitre.repository.module';
 import { MatchGateway } from '../../../match/adapter/module/match.gateway';
 import { MatchRepositoryModule } from '../../../match/framework/database/match.repository.module';
@@ -9,8 +9,8 @@ import { MatchEventRepositoryModule } from '../../../matchEvents/framework/datab
 import { PlayerRepositoryModule } from '../../../player/framework/database/player.repository.module';
 import { PouleRepositoryModule } from '../../../poule/framework/database/poule.repository.module';
 import { TeamRepositoryModule } from '../../../team/framework/database/team.repository.module';
-import { AuthApiModule } from '../../../user/framework/API';
-import { UserRepositoryModule } from '../../../user/framework/database/user.repository.module';
+import { AuthApiModule } from '../../../account/framework/API';
+import { UserRepositoryModule } from '../../../account/framework/database/user.repository.module';
 import { MatchEventController } from './match.event.controller';
 import { MatchEventService } from './match.event.service';
 

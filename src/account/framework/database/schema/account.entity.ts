@@ -1,7 +1,7 @@
 import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
 import { Exclude } from 'class-transformer';
 import { ATimestamp } from '../../../../_shared/framework/timestamp.abstract';
-import { SexEnum } from '../../../../user/domain';
+import { SexEnum } from '../../../domain/account.enum';
 import { PlatformRole } from '../../../domain/account.enum';
 import { Account } from '../../../domain/account.model';
 import { PrononsticEntity } from '../../../../prononstic/framework/database/schema/prono.entity';
@@ -11,6 +11,7 @@ import { TransactionEntity } from '../../../../transactions/framework/database/s
 import { ParisEntity } from '../../../../paris/framework/schema/paris.entity';
 import { OrganizationMemberEntity } from '../../../../organization/framework/database/schema/organization_member.entity';
 import { TournoiMemberEntity } from '../../../../tournoi/framework/database/schema/tournoi_member.entity';
+import { TournoiCouponEntity } from '../../../../tournoiCoupon/framework/schema/tournoi_coupon.entity';
 
 @Entity('accounts')
 export class AccountEntity extends ATimestamp implements Account {
@@ -64,6 +65,9 @@ export class AccountEntity extends ATimestamp implements Account {
   @OneToMany(() => CouponEntity, (coupon) => coupon.account, { nullable: true, onDelete: 'CASCADE' })
   bets?: CouponEntity[];
 
+  @OneToMany(() => TournoiCouponEntity, (coupon) => coupon.user)
+  tournoiCoupons?: TournoiCouponEntity[];
+
   @OneToMany(() => ParisEntity, (paris) => paris.account, { nullable: true, onDelete: 'CASCADE' })
   paris?: ParisEntity[];
 
@@ -76,3 +80,5 @@ export class AccountEntity extends ATimestamp implements Account {
   @OneToMany(() => TournoiMemberEntity, (member) => member.account, { nullable: true, onDelete: 'CASCADE' })
   tournoiMemberships?: TournoiMemberEntity[];
 }
+
+export { AccountEntity as UserEntity, AccountEntity as AdminEntity };

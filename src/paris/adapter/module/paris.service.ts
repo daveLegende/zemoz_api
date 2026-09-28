@@ -9,7 +9,7 @@ import { IParisService } from '../../../paris/app/module';
 import { Paris } from '../../../paris/domain';
 import { IParisRepository } from '../../../paris/domain/data.abstract';
 import { ParisAccountDto, UpdateParisDTO } from '../dto';
-import { IUserRepository } from '../../../user/domain';
+import { IUserRepository } from '../../../account/domain';
 import { ParisFactory } from '../paris.factory';
 import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_shared/domain/pagination';
 

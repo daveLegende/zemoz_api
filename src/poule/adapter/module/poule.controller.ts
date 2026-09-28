@@ -29,7 +29,7 @@ import { IPouleController, IPouleService } from '../../app/module';
 import { Poule } from '../../domain';
 import { UpdatePouleDTO } from '../dto';
 import { DocPouleOutputDto, PouleAccountDto } from '../dto';
-import { AdminGuard } from '../../../admin/adapter/guard/auth.guard';
+import { AdminGuard } from '../../../account/adapter/guard/auth.guard';
 import { PaginatedResult, mapPaginated } from '../../../_shared/domain/pagination';
   
   @ApiTags('poules management')

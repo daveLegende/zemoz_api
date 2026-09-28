@@ -2,7 +2,7 @@ import { ATimestamp } from "../../../_shared/framework/timestamp.abstract";
 import { TournoiCoupon, TournoiCouponState } from "../../../tournoiCoupon/domain";
 import { TournoiCouponBetEntity } from "../../../tournoiCouponBet/framework/schema/tournoi_coupon_bet.entity";
 import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, JoinColumn, OneToMany } from "typeorm";
-import { UserEntity } from "../../../user/framework/database/schema/user.entity";
+import { AccountEntity } from "../../../account/framework/database/schema/account.entity";
 import { TournoiEntity } from "../../../tournoi/framework/database/schema/tournoi.entity";
 
 @Entity('tournoi_coupons')
@@ -10,8 +10,9 @@ export class TournoiCouponEntity extends ATimestamp implements TournoiCoupon {
     @PrimaryGeneratedColumn('uuid')
     id: string;
 
-    @ManyToOne(() => UserEntity, (user) => user.bets)
-    user: UserEntity;
+    @ManyToOne(() => AccountEntity, (account) => account.tournoiCoupons)
+    @JoinColumn({ name: 'account_id' })
+    user: AccountEntity;
 
     @OneToMany(() => TournoiCouponBetEntity, (couponBet) => couponBet.tournoiCoupon)
     tournoiCouponBets: TournoiCouponBetEntity[];

@@ -1,6 +1,6 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { ICouponService } from '../../../coupon/app/module';
-import { UserRepositoryModule } from '../../../user/framework/database/user.repository.module';
+import { UserRepositoryModule } from '../../../account/framework/database/user.repository.module';
 import { AccountRepositoryModule } from '../../../account/framework/database/account.repository.module';
 import { CouponService } from './coupon.service';
 import { CouponController } from '.';

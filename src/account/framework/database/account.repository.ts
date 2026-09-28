@@ -9,6 +9,14 @@ import { IAccountRepository } from '../../domain/data.abstract';
 export class AccountRepository implements IAccountRepository, OnApplicationBootstrap {
   accounts: DBGenericRepository<AccountEntity>;
 
+  get users(): DBGenericRepository<AccountEntity> {
+    return this.accounts;
+  }
+
+  get admins(): DBGenericRepository<AccountEntity> {
+    return this.accounts;
+  }
+
   constructor(
     @InjectRepository(AccountEntity)
     private accountRepository: Repository<AccountEntity>,

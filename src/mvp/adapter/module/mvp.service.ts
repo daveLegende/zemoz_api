@@ -8,13 +8,13 @@ import { MVPFactory } from '../mvp.factory';
 import { IMVPService } from '../../../mvp/app/module';
 import { IMVPRepository, MVP } from '../../../mvp/domain';
 import { MvpAccountDto } from '../dto';
-import { IUserRepository } from '../../../user/domain';
+import { IUserRepository } from '../../../account/domain';
 import { IMatchRepository } from '../../../match/domain';
 import { IPlayerRepository } from '../../../player/domain';
 import { MatchEntity } from '../../../match/framework/database/schema/match.entity';
 import { TeamPlayerEntity } from '../../../player/framework/database/schema/team-player.entity';
 import { MVPEntity } from '../../../mvp/framework/database/schema/mvp.entity';
-import { UserEntity } from '../../../user/framework/database/schema/user.entity';
+import { AccountEntity as UserEntity } from '../../../account/framework/database/schema/account.entity';
 import { DataSource } from 'typeorm';
 import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_shared/domain/pagination';
 

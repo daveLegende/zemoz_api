@@ -33,7 +33,7 @@
 //   app.useGlobalFilters(new HttpExceptionFilter());
 //   app.setGlobalPrefix('api/v1');
 //   const config = new DocumentBuilder()
-//     .setTitle('ZEMOZ API')
+//     .setTitle('PetitPotoPro')
 //     .setDescription('The basic nestjs project of infinitus')
 //     .addTag('API STARTER')
 //     .addBearerAuth()
@@ -46,7 +46,7 @@
 //   const document = SwaggerModule.createDocument(app, config);
 //   const customOptions: SwaggerCustomOptions = {
 //     swaggerOptions: { persistAuthorization: true },
-//     customSiteTitle: 'Zemoz API',
+//     customSiteTitle: 'PetitPotoPro',
 //   };
 //   SwaggerModule.setup('doc', app, document, customOptions);
 //   const configService = app.get(ConfigService);
@@ -126,7 +126,7 @@ async function bootstrap() {
     app.setGlobalPrefix('api/v1');
     
     const config = new DocumentBuilder()
-      .setTitle('ZEMOZ API')
+      .setTitle('PetitPotoPro')
       .setDescription('The basic nestjs project of infinitus')
       .addTag('API STARTER')
       .addBearerAuth()
@@ -140,7 +140,7 @@ async function bootstrap() {
     // fs.writeFileSync('./petitpoto.json', JSON.stringify(document));
     const customOptions: SwaggerCustomOptions = {
       swaggerOptions: { persistAuthorization: true },
-      customSiteTitle: 'Zemoz API',
+      customSiteTitle: 'PetitPotoPro',
     };
     SwaggerModule.setup('doc', app, document, customOptions);
     

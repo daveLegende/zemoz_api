@@ -5,10 +5,10 @@ import { TeamPlayerRepositoryModule } from '../../../player/framework/database/t
 import { PlayerController } from './player.controller';
 import { PlayerService } from './player.service';
 import { TeamRepositoryModule } from '../../../team/framework/database/team.repository.module';
-import { AdminAuthApiModule } from '../../../admin/framework/API';
-import { AdminRepositoryModule } from '../../../admin/framework/database/admin.repository.module';
-import { AuthApiModule } from '../../../user/framework/API';
-import { UserRepositoryModule } from '../../../user/framework/database/user.repository.module';
+import { AdminAuthApiModule } from '../../../account/framework/API';
+import { AdminRepositoryModule } from '../../../account/framework/database/admin.repository.module';
+import { AuthApiModule } from '../../../account/framework/API';
+import { UserRepositoryModule } from '../../../account/framework/database/user.repository.module';
 import { CloudinaryModule } from '../../../shared/infrastructure/cloudinary/cloudinary.module';
 
 

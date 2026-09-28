@@ -1,6 +1,6 @@
 import { ForgotPass } from "../domain";
 import { ICreateForgotPassDTO } from "../app/dto";
-import { HashFactory } from "../../user/adapter/guard/hash.factory";
+import { HashFactory } from "../../account/adapter/guard/hash.factory";
 
 export abstract class ForgotPassFactory {
     static async create(data: ICreateForgotPassDTO): Promise<ForgotPass> {

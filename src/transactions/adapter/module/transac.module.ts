@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
-import { AdminAuthApiModule } from '../../../admin/framework/API';
-import { AdminRepositoryModule } from '../../../admin/framework/database/admin.repository.module';
+import { AdminAuthApiModule } from '../../../account/framework/API';
+import { AdminRepositoryModule } from '../../../account/framework/database/admin.repository.module';
 import { ITransactionService } from '../../../transactions/app/module';
 import { TransactionRepositoryModule } from '../../../transactions/framework/database/transac.repository.module';
-import { AuthApiModule } from '../../../user/framework/API';
-import { UserRepositoryModule } from '../../../user/framework/database/user.repository.module';
+import { AuthApiModule } from '../../../account/framework/API';
+import { UserRepositoryModule } from '../../../account/framework/database/user.repository.module';
 import { TransactionController } from './transac.controller';
 import { TransactionService } from './transac.service';
 import { PasswordModule } from '../../../password/password.module';

@@ -3,8 +3,8 @@ import { IOtpService } from '../../../otp/app/module';
 import { OtpService } from './otp.service';
 import { OtpController } from './otp.controller';
 import { OtpRepositoryModule } from '../../../otp/framework/database/otp.repository.module';
-import { UserRepositoryModule } from '../../../user/framework/database/user.repository.module';
-import { AuthApiModule } from '../../../user/framework/API';
+import { UserRepositoryModule } from '../../../account/framework/database/user.repository.module';
+import { AuthApiModule } from '../../../account/framework/API';
 import { TwilioModule } from '../../../twilio/twilio.module';
 
 

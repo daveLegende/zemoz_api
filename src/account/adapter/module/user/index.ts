@@ -1,0 +1,1 @@
+export { AccountRepositoryModule as UserModule } from '../../../framework/database/account.repository.module';

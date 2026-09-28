@@ -1,12 +1,17 @@
 import { BadRequestException, Body, Controller, Post } from '@nestjs/common';
 import { AuthService } from './auth.service';
-import { SigninAccountDTO } from '../../dto';
+import { RegisterAccountDTO, SigninAccountDTO } from '../../dto';
 import { SendOtpDTo, VerifyOtpDTo } from '../../../../otp/adapter/dto';
 import { Account } from '../../../domain';
 
 @Controller('account/auth')
 export class AuthController {
   constructor(private authService: AuthService) {}
+
+  @Post('register')
+  async register(@Body() data: RegisterAccountDTO): Promise<Omit<Account, 'password'>> {
+    return this.authService.register(data);
+  }
 
   @Post('login')
   async login(@Body() loginDto: SigninAccountDTO): Promise<{ accessToken: string; refreshToken: string; account: Account }> {

@@ -19,7 +19,7 @@ import {
   ApiBearerAuth,
 } from '@nestjs/swagger';
 import { IDParamDTO, PaginationQueryDTO } from '../../../_shared/adapter/dto';
-import { RegisterAccoutDTO, DocUserOutputDTO } from '../../../user/adapter/dto';
+import { RegisterAccoutDTO, DocUserOutputDTO } from '../../../account/adapter/dto';
 import { TicketFactory } from '../ticket.factory';
 import { ITicketController, ITicketService } from '../../app/module';
 import { Ticket } from '../../domain';

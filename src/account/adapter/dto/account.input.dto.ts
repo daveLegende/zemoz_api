@@ -1,7 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsEmail, IsEnum, IsOptional, IsPhoneNumber, IsString } from 'class-validator';
-import { SexEnum } from '../../../user/domain/user.enum';
-import { PlatformRole } from '../../domain/account.enum';
+import { SexEnum } from '../../domain/account.enum';
 
 export class SigninAccountDTO {
   @ApiProperty({
@@ -74,8 +73,4 @@ export class RegisterAccountDTO {
   @IsString()
   country?: string;
 
-  @ApiProperty({ type: String, enum: PlatformRole, required: false })
-  @IsOptional()
-  @IsEnum(PlatformRole)
-  platformRole?: PlatformRole;
 }

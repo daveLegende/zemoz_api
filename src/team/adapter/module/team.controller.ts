@@ -27,12 +27,12 @@ import {
   import { BaseConfig } from '../../../_shared/config/base.config';
 import { UpdateTeamDTO } from '../dto';
 import { Team } from '../../domain';
-import { RegisterAccoutDTO, DocUserOutputDTO } from '../../../user/adapter/dto';
+import { RegisterAccoutDTO, DocUserOutputDTO } from '../../../account/adapter/dto';
 import { TeamFactory } from '../team.factory';
 import { ITeamController, ITeamService } from '../../app/module';
 import { TeamAccoutDTO } from '../dto';
 import { DocTeamOutputDTO } from '../dto/doc.team.dto';
-import { AdminGuard } from '../../../admin/adapter/guard/auth.guard';
+import { AdminGuard } from '../../../account/adapter/guard/auth.guard';
 import { PaginatedResult, mapPaginated } from '../../../_shared/domain/pagination';
   
 @ApiTags('teams management')

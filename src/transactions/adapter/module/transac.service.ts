@@ -8,9 +8,8 @@ import { TransactionFactory } from '../transac.factory';
 import { ITransactionService } from '../../../transactions/app/module';
 import { ITransactionRepository, Transaction, TransactionType } from '../../../transactions/domain';
 import { PassAccountDto, TransactionAccountDto, UpdateTransactionDTO } from '../dto';
-import { IUserRepository } from '../../../user/domain';
-import { IAdminRepository } from '../../../admin/domain';
-import { HashFactory } from '../../../admin/adapter/guard/hash.factory';
+import { IUserRepository, IAdminRepository } from '../../../account/domain';
+import { HashFactory } from '../../../account/adapter/guard/hash.factory';
 import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_shared/domain/pagination';
   
   

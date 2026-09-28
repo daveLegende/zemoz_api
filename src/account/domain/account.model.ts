@@ -1,5 +1,4 @@
-import { SexEnum } from '../../user/domain/user.enum';
-import { PlatformRole } from './account.enum';
+import { PlatformRole, SexEnum } from './account.enum';
 
 export interface Account {
   id: string;

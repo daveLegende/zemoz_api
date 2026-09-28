@@ -1,0 +1,1 @@
+export { AccountRepositoryModule as AdminRepositoryModule } from './account.repository.module';

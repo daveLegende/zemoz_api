@@ -10,7 +10,7 @@ import { ITicketService } from '../../../ticket/app/module';
 import { ITicketRepository, Ticket } from '../../../ticket/domain';
 import { TicketAccoutDTO, UpdateTicketDTO } from '../dto';
 import { TicketFactory } from '../ticket.factory';
-import { IUserRepository } from '../../../user/domain';
+import { IUserRepository } from '../../../account/domain';
 import { TicketDuration, TicketPosition, TicketState } from '../../../ticket/domain/ticket.enum';
 import { IMatchRepository, MatchState, MatchType } from '../../../match/domain';
 import { randomUUID } from 'crypto';

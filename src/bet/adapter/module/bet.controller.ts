@@ -26,7 +26,7 @@ import { Bet } from '../../../bet/domain';
 import { BetFactory } from '../bet.factory';
 import { BetAccountDto, UpdateBetDTO } from '../dto';
 import { DocBetOutputDto } from '../dto/doc.output.dto';
-import { AdminGuard } from '../../../admin/adapter/guard/auth.guard';
+import { AdminGuard } from '../../../account/adapter/guard/auth.guard';
 
 import { PaginationQueryDTO } from '../../../_shared/adapter/dto';
 import { PaginatedResult, mapPaginated } from '../../../_shared/domain/pagination';

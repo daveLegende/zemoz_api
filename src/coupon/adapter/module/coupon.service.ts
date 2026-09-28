@@ -7,14 +7,14 @@ import {
 import { Coupon, CouponState } from '../../../coupon/domain';
 import { CouponAccountDto, UpdateCouponDTO } from '../dto';
 import { ICouponRepository } from '../../../coupon/domain/data.abstract';
-import { IUserRepository } from '../../../user/domain';
+import { IUserRepository } from '../../../account/domain';
 import { CouponFactory } from '../coupon.factory';
 import { IBetRepository } from '../../../bet/domain/data.abstract';
 import { ICouponBetRepository } from '../../../couponBet/domain/data.abstract';
 import { BetStatus, CouponBet } from '../../../couponBet/domain';
 import { DataSource } from 'typeorm';
 import { CouponEntity } from '../../../coupon/framework/schema/coupon.entity';
-import { UserEntity } from '../../../user/framework/database/schema/user.entity';
+import { AccountEntity as UserEntity } from '../../../account/framework/database/schema/account.entity';
 import { CouponBetEntity } from '../../../couponBet/framework/schema/coupon_bet.entity';
 import { IUpdateMatchDTO } from '../../../match/app/dto';
 import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_shared/domain/pagination';

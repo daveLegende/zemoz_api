@@ -29,14 +29,14 @@ import {
   import {
     DocUserOutputDTO,
     RegisterAccoutDTO,
-  } from '../../../user/adapter/dto';
+  } from '../../../account/adapter/dto';
 import { IPlayerController, IPlayerService } from '../../app/module';
 import { Player, TeamPlayer } from '../../domain';
 import { PlayerAccoutDTO, TeamPlayerInputDTO, UpdatePlayerDTO, UpdateTeamPlayerDTO } from '../dto';
 import { PlayerFactory } from '../player.factory';
 import { TeamPlayerFactory } from '../team-player.factory';
 import { DocPlayerOutputDTO } from '../dto/doc.player.dto';
-import { AdminGuard } from '../../../admin/adapter/guard/auth.guard';
+import { AdminGuard } from '../../../account/adapter/guard/auth.guard';
   
   @ApiTags('players management')
   @ApiBearerAuth()

@@ -29,7 +29,7 @@ import { PaginatedResult, mapPaginated } from '../../../_shared/domain/paginatio
   import { BaseConfig } from '../../../_shared/config/base.config';
 import { UpdateTournoiDTO } from '../dto';
 import { Tournoi } from '../../domain';
-import { RegisterAccoutDTO, DocUserOutputDTO } from '../../../user/adapter/dto';
+import { RegisterAccoutDTO, DocUserOutputDTO } from '../../../account/adapter/dto';
 import { TournoiFactory } from '../tournoi.factory';
 import { ITournoiController, ITournoiService } from '../../app/module';
 import { TournoiAccoutDTO } from '../dto';

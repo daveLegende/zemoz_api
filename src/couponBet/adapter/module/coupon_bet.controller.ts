@@ -24,8 +24,7 @@ import { CouponBetAccountDto, UpdateCouponBetDTO } from '../dto';
 import { DocCouponBetOutputDto } from '../dto/doc.output_bet.dto';
 import { CouponBet } from '../../../couponBet/domain';
 import { ICouponBetController, ICouponBetService } from '../../../couponBet/app/module';
-import { UserGuard } from '../../../user/adapter/guard/auth.guard';
-import { AdminGuard } from '../../../admin/adapter/guard/auth.guard';
+import { UserGuard, AdminGuard } from '../../../account/adapter/guard/auth.guard';
 import { PaginationQueryDTO } from '../../../_shared/adapter/dto';
 import { PaginatedResult, mapPaginated } from '../../../_shared/domain/pagination';
 

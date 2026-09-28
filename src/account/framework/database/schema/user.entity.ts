@@ -1,0 +1,1 @@
+export { AccountEntity as UserEntity } from './account.entity';

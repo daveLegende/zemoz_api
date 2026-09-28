@@ -1,11 +1,11 @@
 import { forwardRef, Module } from '@nestjs/common';
-import { UserRepositoryModule } from '../../../user/framework/database/user.repository.module';
+import { UserRepositoryModule } from '../../../account/framework/database/user.repository.module';
 import { BetRepositoryModule } from '../../../bet/framework/bet.module.repository';
 import { MatchRepositoryModule } from '../../../match/framework/database/match.repository.module';
 import { MatchModule } from '../../../match/adapter/module';
-import { AuthApiModule } from '../../../user/framework/API';
-import { AdminRepositoryModule } from '../../../admin/framework/database/admin.repository.module';
-import { AdminAuthApiModule } from '../../../admin/framework/API';
+import { AuthApiModule } from '../../../account/framework/API';
+import { AdminRepositoryModule } from '../../../account/framework/database/admin.repository.module';
+import { AdminAuthApiModule } from '../../../account/framework/API';
 import { TournoiCouponRepositoryModule } from '../../../tournoiCoupon/framework/tournoi_coupon.module.repository';
 import { TournoiCouponBetRepositoryModule } from '../../../tournoiCouponBet/framework/tournoi_coupon_bet.module.repository';
 import { TournoiCouponController } from './tournoi_coupon.controller';

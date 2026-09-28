@@ -7,7 +7,7 @@ import {
   } from '@nestjs/common';
 import { ForgotPassAccountDto } from '../dto';
 import { ForgotPassFactory } from '../fgp.factory';
-import { IUserRepository } from '../../../user/domain';
+import { IUserRepository } from '../../../account/domain';
 import { IForgotPassService } from '../../../forgotpass/app/module';
 import { ForgotPass, IForgotPassRepository } from '../../../forgotpass/domain';
 import * as nodemailer from 'nodemailer';

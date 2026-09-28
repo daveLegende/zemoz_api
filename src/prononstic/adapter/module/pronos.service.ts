@@ -7,7 +7,7 @@ import {
 import { IPrononsticService } from '../../../prononstic/app/module';
 import { IPronosRepository, Prononstic } from '../../../prononstic/domain';
 import { PrononsticAccoutDTO, UpdatePrononsticDTO } from '../dto';
-import { IUserRepository } from '../../../user/domain';
+import { IUserRepository } from '../../../account/domain';
 import { IMatchRepository } from '../../../match/domain';
 import { PrononsticFactory } from '../pronos.factory';
 import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_shared/domain/pagination';

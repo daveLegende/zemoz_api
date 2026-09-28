@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { AccountGuard } from './account.guard';
+import { AdminGuard } from './admin.guard';
 import { AccountRepositoryModule } from '../../framework/database/account.repository.module';
 
 /**
@@ -14,7 +15,7 @@ import { AccountRepositoryModule } from '../../framework/database/account.reposi
     AccountRepositoryModule,
     JwtModule.register({}), // JwtService disponible pour AccountGuard (secret lu dynamiquement via process.env)
   ],
-  providers: [AccountGuard],
-  exports: [AccountGuard, AccountRepositoryModule],
+  providers: [AccountGuard, AdminGuard],
+  exports: [AccountGuard, AdminGuard, AccountRepositoryModule],
 })
 export class AccountGuardModule {}

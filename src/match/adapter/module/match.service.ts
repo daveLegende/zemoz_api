@@ -26,7 +26,7 @@ import { CouponBetFactory } from '../../../couponBet/adapter/coupon_bet.factory'
 import { Coupon, CouponState } from '../../../coupon/domain';
 import { DataSource, In } from 'typeorm';
 import { CouponEntity } from '../../../coupon/framework/schema/coupon.entity';
-import { UserEntity } from '../../../user/framework/database/schema/user.entity';
+import { AccountEntity as UserEntity } from '../../../account/framework/database/schema/account.entity';
 import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_shared/domain/pagination';
 
 @Injectable()

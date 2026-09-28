@@ -1,5 +1,5 @@
 import { ITimestamp } from "../../_shared/domain/interface";
-import { User } from "../../user/domain";
+import { User } from "../../account/domain";
 import { TournoiCouponState } from "./tournoi_coupon.enum";
 import { TournoiCouponBet } from "../../tournoiCouponBet/domain";
 import { Tournoi } from "../../tournoi/domain";

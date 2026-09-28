@@ -4,10 +4,10 @@ import { TournoiCouponBetController } from '.';
 import { BetRepositoryModule } from '../../../bet/framework/bet.module.repository';
 import { TournoiCouponBetRepositoryModule } from '../../../tournoiCouponBet/framework/tournoi_coupon_bet.module.repository';
 import { TournoiCouponRepositoryModule } from '../../../tournoiCoupon/framework/tournoi_coupon.module.repository';
-import { AuthApiModule } from '../../../user/framework/API';
-import { UserRepositoryModule } from '../../../user/framework/database/user.repository.module';
-import { AdminAuthApiModule } from '../../../admin/framework/API';
-import { AdminRepositoryModule } from '../../../admin/framework/database/admin.repository.module';
+import { AuthApiModule } from '../../../account/framework/API';
+import { UserRepositoryModule } from '../../../account/framework/database/user.repository.module';
+import { AdminAuthApiModule } from '../../../account/framework/API';
+import { AdminRepositoryModule } from '../../../account/framework/database/admin.repository.module';
 import { MatchRepositoryModule } from '../../../match/framework/database/match.repository.module';
 import { ITournoiCouponBetService } from '../../../tournoiCouponBet/app/module';
 

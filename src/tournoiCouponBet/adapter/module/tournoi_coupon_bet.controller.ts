@@ -24,8 +24,7 @@ import { TournoiCouponBetAccountDto, UpdateTournoiCouponBetDTO } from '../dto';
 import { DocTournoiCouponBetOutputDto } from '../dto/doc.output_bet.dto';
 import { TournoiCouponBet } from '../../../tournoiCouponBet/domain';
 import { ITournoiCouponBetController, ITournoiCouponBetService } from '../../../tournoiCouponBet/app/module';
-import { UserGuard } from '../../../user/adapter/guard/auth.guard';
-import { AdminGuard } from '../../../admin/adapter/guard/auth.guard';
+import { UserGuard, AdminGuard } from '../../../account/adapter/guard/auth.guard';
 import { PaginatedResult, mapPaginated } from '../../../_shared/domain/pagination';
 
 @ApiTags('Coupon management')

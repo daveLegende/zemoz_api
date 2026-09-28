@@ -28,7 +28,7 @@ import { IArbitreController, IArbitreService } from '../../app/module';
 import { Arbitre } from '../../domain';
 import { ArbitreFactory } from '../arbitre.factory';
 import { ArbitreAccountDto, DocArbitreOutputDto, UpdateArbitreDTO } from '../dto';
-import { AdminGuard } from '../../../admin/adapter/guard/auth.guard';
+import { AdminGuard } from '../../../account/adapter/guard/auth.guard';
 import { memoryStorage } from 'multer';
 import { PaginationQueryDTO } from '../../../_shared/adapter/dto';
 import { PaginatedResult, mapPaginated } from '../../../_shared/domain/pagination';

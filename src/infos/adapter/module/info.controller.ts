@@ -29,7 +29,7 @@ import { IInfoController, IInfoService } from '../../../infos/app/module';
 import { InfoFactory } from '../info.factory';
 import { Info } from '../../../infos/domain';
 import { DocInfoOutputDto, InfoAccountDto, UpdateInfoDTO } from '../dto';
-import { AdminGuard } from '../../../admin/adapter/guard/auth.guard';
+import { AdminGuard } from '../../../account/adapter/guard/auth.guard';
 import { PaginationQueryDTO } from '../../../_shared/adapter/dto';
 import { PaginatedResult, mapPaginated } from '../../../_shared/domain/pagination';
   

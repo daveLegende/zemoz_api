@@ -21,6 +21,9 @@ yarn-error.log*
 # upload images
 upload/
 
+src/mock_dataset.json
+src/seed_database.ts
+
 # Debugging output
 npm-debug.log*
 yarn-debug.log*

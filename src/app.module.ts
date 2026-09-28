@@ -14,10 +14,6 @@ import { AccountRepositoryModule } from './account/framework/database/account.re
 import { AuthModule as AccountAuthModule } from './account/adapter/module/auth/auth.module';
 import { AccountGuardModule } from './account/adapter/guard/account-guard.module';
 // Anciens modules utilisateurs & admin remplacés par Account :
-// import { UserModule } from './user/adapter/module/user';
-// import { AuthModule } from './user/adapter/module/auth';
-// import { AdminModule } from './admin/adapter/module/admin';
-// import { AdminAuthModule } from './admin/adapter/module/auth';
 
 import { SeedsModule } from './_shared/framework/seed/seeds.module';
 import { PlayerModule } from './player/adapter/module';
@@ -42,6 +38,7 @@ import { TournoiCouponModule } from './tournoiCoupon/adapter/module';
 import { TournoiCouponBetModule } from './tournoiCouponBet/adapter/module';
 import { MVPModule } from './mvp/adapter/module';
 import { OrganizationModule } from './organization/adapter/module/organization.module';
+import { OrganizationAccountModule } from './organizationAccount/adapter/module/organization_account.module';
 
 @Module({
   imports: [
@@ -53,6 +50,7 @@ import { OrganizationModule } from './organization/adapter/module/organization.m
     // AdminModule,
     // AdminAuthModule,
     OrganizationModule,
+    OrganizationAccountModule,
     PlayerModule, 
     TeamModule,
     PouleModule,

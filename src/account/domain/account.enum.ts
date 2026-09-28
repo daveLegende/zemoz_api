@@ -2,3 +2,18 @@ export enum PlatformRole {
   USER = 'USER',
   SUPER_ADMIN = 'SUPER_ADMIN',
 }
+
+export enum SexEnum {
+  MALE = 'MALE',
+  FEMALE = 'FEMALE',
+  OTHER = 'OTHER',
+}
+
+export enum AccessEnum {
+  CAN_SHOW_USER_LIST = 'CAN_SHOW_USER_LIST',
+  CAN_CREATE_USER = 'CAN_CREATE_USER',
+  CAN_SHOW_USER = 'CAN_SHOW_USER',
+  CAN_UPDATE_USER = 'CAN_UPDATE_USER',
+  CAN_DELETE_USER = 'CAN_DELETE_USER',
+  CAN_SET_USER_STATE = 'CAN_SET_USER_STATE',
+}

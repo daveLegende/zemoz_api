@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MVPService } from './mvp.service';
 import { MVPController } from './mvp.controller';
-import { UserRepositoryModule } from '../../../user/framework/database/user.repository.module';
+import { UserRepositoryModule } from '../../../account/framework/database/user.repository.module';
 import { AccountRepositoryModule } from '../../../account/framework/database/account.repository.module';
 import { IMVPService } from '../../app/module';
 import { PlayerRepositoryModule } from '../../../player/framework/database/player.repository.module';
