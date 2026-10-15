@@ -1,4 +1,4 @@
-import { HalfPauseState, Match } from "../../../match/domain";
+import { HalfPauseState, Match, MatchState } from "../../../match/domain";
 import { ICreateMatchDTO, IUpdateMatchDTO } from "../dto";
 import { UpdateMatchPenaltyScoreDto, UpdateMatchPenaltyStateDto, UpdateMatchScoreEventDto, UpdateStateDto } from "../../../match/adapter/dto";
 import { MatchEvent } from "../../../matchEvents/domain";
@@ -8,6 +8,8 @@ export abstract class IMatchService {
   abstract add(data: ICreateMatchDTO, tournoiId?: string): Promise<Match>;
 
   abstract fetchAll(query?: PaginationQuery, tournoiId?: string): Promise<PaginatedResult<Match>>;
+
+  abstract fetchByState(state: MatchState, query?: PaginationQuery, tournoiId?: string): Promise<PaginatedResult<Match>>;
   
   abstract fetchMatchEvents(id: string, tournoiId?: string): Promise<MatchEvent[]>;
 

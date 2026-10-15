@@ -28,7 +28,9 @@ import { Express } from 'express';
 
     async fetchAll(query?: PaginationQuery): Promise<PaginatedResult<Player>> {
       try {
+        const where = query?.tournoiId ? { inscriptions: { team: { tournoi: { id: query.tournoiId } } } } : {};
         return await paginateQuery(this.playerRepository.players, query, {
+          where,
           relations: { inscriptions: { team: { tournoi: true } } },
         });
       } catch (error) {

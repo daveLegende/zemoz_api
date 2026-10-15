@@ -1,205 +1,259 @@
 import {
-    Controller,
-    Get,
-    Post,
-    Body,
-    Patch,
-    Param,
-    Query,
-    Delete,
-    UseGuards,
-    UseInterceptors,
-    UploadedFile,
-    HttpCode,
-    HttpStatus,
-    UsePipes,
-    ValidationPipe,
-  } from '@nestjs/common';
-  import {
-    ApiTags,
-    ApiOperation,
-    ApiBody,
-    ApiResponse,
-    ApiParam,
-    ApiConsumes,
-    ApiBearerAuth,
-  } from '@nestjs/swagger';
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Query,
+  Delete,
+  UseGuards,
+  UseInterceptors,
+  HttpCode,
+  HttpStatus,
+  UsePipes,
+  ValidationPipe,
+} from '@nestjs/common';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBody,
+  ApiResponse,
+  ApiParam,
+  ApiConsumes,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
-import { Express } from 'express';
-import { IDParamDTO, TournoiScopedQueryDTO } from '../../../_shared/adapter/dto';
+import {
+  IDParamDTO,
+  TournoiScopedQueryDTO,
+} from '../../../_shared/adapter/dto';
 import { BaseConfig } from '../../../_shared/config/base.config';
 import { IMatchController, IMatchService } from '../../../match/app/module';
-import { Match } from '../../../match/domain';
+import { Match, MatchState } from '../../../match/domain';
 import { MatchFactory } from '../match.factory';
-import { MatchAccoutDTO, MatchDocOutputDTO, UpdateMatchDTO, UpdateMatchPenaltyScoreDto, UpdateMatchPenaltyStateDto } from '../dto';
+import {
+  MatchAccoutDTO,
+  MatchDocOutputDTO,
+  UpdateMatchDTO,
+  UpdateMatchPenaltyScoreDto,
+  UpdateMatchPenaltyStateDto,
+} from '../dto';
 import { DocArbitreOutputDto } from '../../../arbitre/adapter/dto';
 import { AccountGuard } from '../../../account/adapter/guard/account.guard';
-import * as multer from 'multer';
 import { MatchEventFactory } from '../../../matchEvents/adapter/match.events.factory';
 import { MatchEvent } from '../../../matchEvents/domain';
-import { PaginatedResult, mapPaginated } from '../../../_shared/domain/pagination';
+import {
+  PaginatedResult,
+  mapPaginated,
+} from '../../../_shared/domain/pagination';
 
-  
-  @ApiTags('matchs management')
-  @Controller('matchs')
-  export class MatchController implements IMatchController {
-    constructor(private readonly matchService: IMatchService) {}
-  
-    @Get()
-    // @HasPermission(AccessEnum.CAN_SHOW_USER_LIST)
-    @ApiConsumes('multipart/form-data', 'application/json')
-    @ApiOperation({
-      summary: 'matchs list',
-      description: 'Fetch all matchs in the DB',
-    })
-    // @ApiResponse({ type: [MatchAccountDTO] })
-    async all(@Query() query?: TournoiScopedQueryDTO): Promise<PaginatedResult<Match>> {
-      const matchs = await this.matchService.fetchAll(query, query?.tournoiId);
-      return mapPaginated(matchs, (match) => MatchFactory.getMatch(match));
-    }
+@ApiTags('matchs management')
+@Controller('matchs')
+export class MatchController implements IMatchController {
+  constructor(private readonly matchService: IMatchService) {}
 
-    
-    
-    @Get('events/:id')
-    @ApiOperation({
-      summary: 'Fetch Events of one match',
-      description: 'Fetch match events by ID',
-    })
-    @ApiParam({
-      type: String,
-      name: 'id',
-      description: 'ID of the needed account',
-    })
-    // @ApiResponse({ type: MatchDocOutputDTO })
-    async fetchMatchEvents(
-      @Param() { id }: IDParamDTO,
-      @Query('tournoiId') tournoiId?: string,
-    ): Promise<MatchEvent[]> {
-      const events = await this.matchService.fetchMatchEvents(id, tournoiId);
-      
-      return events?.map((event) => MatchEventFactory.getMatch(event));
-    }
+  @Get()
+  // @HasPermission(AccessEnum.CAN_SHOW_USER_LIST)
+  @ApiConsumes('multipart/form-data', 'application/json')
+  @ApiOperation({
+    summary: 'matchs list',
+    description: 'Fetch all matchs in the DB',
+  })
+  // @ApiResponse({ type: [MatchAccountDTO] })
+  async all(
+    @Query() query?: TournoiScopedQueryDTO,
+  ): Promise<PaginatedResult<Match>> {
+    const matchs = await this.matchService.fetchAll(query, query?.tournoiId);
+    return mapPaginated(matchs, (match) => MatchFactory.getMatch(match));
+  }
 
-  
-    @Get('search')
-    async search(@Query() param: Match): Promise<Match> {
-      if (param) {
-      const match = new Match()
-        return MatchFactory.getMatch(await this.matchService.search(match));
-      }
+  @Get('en-cours')
+  @ApiOperation({ summary: 'List ongoing matches' })
+  async ongoing(
+    @Query() query?: TournoiScopedQueryDTO,
+  ): Promise<PaginatedResult<Match>> {
+    const matchs = await this.matchService.fetchByState(
+      MatchState.EN_COURS,
+      query,
+      query?.tournoiId,
+    );
+    return mapPaginated(matchs, (match) => MatchFactory.getMatch(match));
+  }
+
+  @Get('a-venir')
+  @ApiOperation({ summary: 'List upcoming matches' })
+  async upcoming(
+    @Query() query?: TournoiScopedQueryDTO,
+  ): Promise<PaginatedResult<Match>> {
+    const matchs = await this.matchService.fetchByState(
+      MatchState.A_VENIR,
+      query,
+      query?.tournoiId,
+    );
+    return mapPaginated(matchs, (match) => MatchFactory.getMatch(match));
+  }
+
+  @Get('termines')
+  @ApiOperation({ summary: 'List completed matches' })
+  async completed(
+    @Query() query?: TournoiScopedQueryDTO,
+  ): Promise<PaginatedResult<Match>> {
+    const matchs = await this.matchService.fetchByState(
+      MatchState.TERMINER,
+      query,
+      query?.tournoiId,
+    );
+    return mapPaginated(matchs, (match) => MatchFactory.getMatch(match));
+  }
+
+  @Get('tournoi/:tournoiId')
+  @ApiOperation({ summary: 'List matches for a tournament' })
+  @ApiParam({ type: String, name: 'tournoiId', description: 'Tournament ID' })
+  async allByTournoi(
+    @Param('tournoiId') tournoiId: string,
+    @Query() query?: TournoiScopedQueryDTO,
+  ): Promise<PaginatedResult<Match>> {
+    const matchs = await this.matchService.fetchAll(query, tournoiId);
+    return mapPaginated(matchs, (match) => MatchFactory.getMatch(match));
+  }
+
+  @Get('events/:id')
+  @ApiOperation({
+    summary: 'Fetch Events of one match',
+    description: 'Fetch match events by ID',
+  })
+  @ApiParam({
+    type: String,
+    name: 'id',
+    description: 'ID of the needed account',
+  })
+  // @ApiResponse({ type: MatchDocOutputDTO })
+  async fetchMatchEvents(
+    @Param() { id }: IDParamDTO,
+    @Query('tournoiId') tournoiId?: string,
+  ): Promise<MatchEvent[]> {
+    const events = await this.matchService.fetchMatchEvents(id, tournoiId);
+
+    return events?.map((event) => MatchEventFactory.getMatch(event));
+  }
+
+  @Get('search')
+  async search(@Query() param: Match): Promise<Match> {
+    if (param) {
+      const match = new Match();
+      return MatchFactory.getMatch(await this.matchService.search(match));
     }
-  
-    @Get(':id')
-    // @HasPermission(AccessEnum.CAN_SHOW_USER)
-    @ApiOperation({
-      summary: 'One match',
-      description: 'Fetch match account by ID',
-    })
-    @ApiParam({
-      type: String,
-      name: 'id',
-      description: 'ID of the needed account',
-    })
-    @ApiResponse({ type: MatchDocOutputDTO })
-    async show(
-      @Param() { id }: IDParamDTO,
-      @Query('tournoiId') tournoiId?: string,
-    ): Promise<Match> {
-      return MatchFactory.getMatch(await this.matchService.fetchOne(id, tournoiId));
-    }
-  
-    /**
-     *
-     * @method POST
-     */
-    
-    @ApiBearerAuth()
-    @UseGuards(AccountGuard)
-    @Post()
-    @ApiConsumes('multipart/form-data', 'application/json')
-    @ApiOperation({
-      summary: 'Create match',
-    })
-    @ApiBody({ type: MatchAccoutDTO })
-    @ApiResponse({ type: DocArbitreOutputDto })
-    async create(
-      @Body() data: MatchAccoutDTO,
-    ): Promise<Match> {
-      // data.logo = file?.filename;
-      console.log("creation de match");
-      
-      const match = await this.matchService.add(data, data.tournoiId);
-      if (match) return MatchFactory.getMatch(match);
-    }
-  
-    /**
-     * @method PATCH
-     */
-    
-    @ApiBearerAuth()
-    @UseGuards(AccountGuard)
-    @Patch()
-    // @HasPermission(AccessEnum.CAN_UPDATE_USER)
-    @UseInterceptors(
-      FileInterceptor('avatar', {
-        storage: diskStorage({
-          destination: BaseConfig.setFilePath,
-          filename: BaseConfig.editFileName,
-        }),
-        fileFilter: BaseConfig.fileFilter,
+  }
+
+  @Get(':id')
+  // @HasPermission(AccessEnum.CAN_SHOW_USER)
+  @ApiOperation({
+    summary: 'One match',
+    description: 'Fetch match account by ID',
+  })
+  @ApiParam({
+    type: String,
+    name: 'id',
+    description: 'ID of the needed account',
+  })
+  @ApiResponse({ type: MatchDocOutputDTO })
+  async show(
+    @Param() { id }: IDParamDTO,
+    @Query('tournoiId') tournoiId?: string,
+  ): Promise<Match> {
+    return MatchFactory.getMatch(
+      await this.matchService.fetchOne(id, tournoiId),
+    );
+  }
+
+  /**
+   *
+   * @method POST
+   */
+
+  @ApiBearerAuth()
+  @UseGuards(AccountGuard)
+  @Post()
+  @ApiConsumes('multipart/form-data', 'application/json')
+  @ApiOperation({
+    summary: 'Create match',
+  })
+  @ApiBody({ type: MatchAccoutDTO })
+  @ApiResponse({ type: DocArbitreOutputDto })
+  async create(@Body() data: MatchAccoutDTO): Promise<Match> {
+    // data.logo = file?.filename;
+    console.log('creation de match');
+
+    const match = await this.matchService.add(data, data.tournoiId);
+    if (match) return MatchFactory.getMatch(match);
+  }
+
+  /**
+   * @method PATCH
+   */
+
+  @ApiBearerAuth()
+  @UseGuards(AccountGuard)
+  @Patch()
+  // @HasPermission(AccessEnum.CAN_UPDATE_USER)
+  @UseInterceptors(
+    FileInterceptor('avatar', {
+      storage: diskStorage({
+        destination: BaseConfig.setFilePath,
+        filename: BaseConfig.editFileName,
       }),
-    )
-    @ApiConsumes('multipart/form-data', 'application/json')
-    @ApiOperation({ summary: 'Update match account' })
-    @ApiBody({ type: UpdateMatchDTO })
-    @ApiResponse({ type: MatchDocOutputDTO })
-    async update(
-      @Body() data: UpdateMatchDTO
-    ): Promise<Match> {
-      return MatchFactory.getMatch(await this.matchService.edit(data, data.tournoiId));
-    }
-    
+      fileFilter: BaseConfig.fileFilter,
+    }),
+  )
+  @ApiConsumes('multipart/form-data', 'application/json')
+  @ApiOperation({ summary: 'Update match account' })
+  @ApiBody({ type: UpdateMatchDTO })
+  @ApiResponse({ type: MatchDocOutputDTO })
+  async update(@Body() data: UpdateMatchDTO): Promise<Match> {
+    return MatchFactory.getMatch(
+      await this.matchService.edit(data, data.tournoiId),
+    );
+  }
 
-    @Patch('state/:id')
-    // @HasPermission(AccessEnum.CAN_SET_USER_STATE)
-    @ApiOperation({ summary: 'Set match account state' })
-    @ApiParam({ type: String, name: 'id', description: 'ID of the match' })
-    @ApiResponse({ type: Boolean })
-    async setState(
-      @Param() { id }: IDParamDTO,
-      @Query('tournoiId') tournoiId?: string,
-    ): Promise<boolean> {
-      return await this.matchService.setState(id, tournoiId);
-    }
-  
-    /**
-     * @method DELETE
-     */
-    @ApiBearerAuth()
-    @UseGuards(AccountGuard)
-    @Delete(':id')
-    // @HasPermission(AccessEnum.CAN_DELETE_USER)
-    @ApiOperation({ summary: 'Remove Account' })
-    @ApiParam({
-      type: String,
-      name: 'id',
-      description: 'ID of the match to delete',
-    })
-    @ApiResponse({ type: Boolean })
-    remove(
-      @Param() { id }: IDParamDTO,
-      @Query('tournoiId') tournoiId?: string,
-    ): Promise<boolean> {
-      return this.matchService.remove(id, tournoiId);
-    }
+  @Patch('state/:id')
+  // @HasPermission(AccessEnum.CAN_SET_USER_STATE)
+  @ApiOperation({ summary: 'Set match account state' })
+  @ApiParam({ type: String, name: 'id', description: 'ID of the match' })
+  @ApiResponse({ type: Boolean })
+  async setState(
+    @Param() { id }: IDParamDTO,
+    @Query('tournoiId') tournoiId?: string,
+  ): Promise<boolean> {
+    return await this.matchService.setState(id, tournoiId);
+  }
+
+  /**
+   * @method DELETE
+   */
+  @ApiBearerAuth()
+  @UseGuards(AccountGuard)
+  @Delete(':id')
+  // @HasPermission(AccessEnum.CAN_DELETE_USER)
+  @ApiOperation({ summary: 'Remove Account' })
+  @ApiParam({
+    type: String,
+    name: 'id',
+    description: 'ID of the match to delete',
+  })
+  @ApiResponse({ type: Boolean })
+  remove(
+    @Param() { id }: IDParamDTO,
+    @Query('tournoiId') tournoiId?: string,
+  ): Promise<boolean> {
+    return this.matchService.remove(id, tournoiId);
+  }
 
   @Patch(':id/penalty-scores')
   @HttpCode(HttpStatus.OK)
   @UsePipes(new ValidationPipe({ transform: true }))
-  async updatePenaltyScoresWithParam(
-    @Body() data: UpdateMatchPenaltyScoreDto
-  ) {
+  async updatePenaltyScoresWithParam(@Body() data: UpdateMatchPenaltyScoreDto) {
     return await this.matchService.updatePenaltyScores(data);
   }
 
@@ -221,7 +275,4 @@ import { PaginatedResult, mapPaginated } from '../../../_shared/domain/paginatio
   // ) {
   //   return this.matchService.uploadLogo(id, file);
   // }
-
-
 }
-  

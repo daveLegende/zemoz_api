@@ -14,7 +14,7 @@ export class AdminGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     await this.accountGuard.canActivate(context);
     const request = context.switchToHttp().getRequest();
-    if (request.account?.platformRole !== PlatformRole.SUPER_ADMIN) {
+    if (request.account?.platformRole !== PlatformRole.SUPER_ADMIN && request.account?.platformRole !== PlatformRole.ORGANIZER) {
       throw new ForbiddenException('Privilèges administrateur requis');
     }
     return true;

@@ -7,6 +7,7 @@ import {
   Param,
   Query,
   Delete,
+  Req,
   UseInterceptors,
   UploadedFile,
   UseGuards,
@@ -20,7 +21,7 @@ import {
   ApiConsumes,
   ApiBearerAuth,
 } from '@nestjs/swagger';
-import { IDParamDTO } from '../../../_shared/adapter/dto';
+import { IDParamDTO, TournoiScopedQueryDTO } from '../../../_shared/adapter/dto';
 import { ICouponController, ICouponService } from '../../../coupon/app/module';
 import { Coupon } from '../../../coupon/domain';
 import { CouponFactory } from '../coupon.factory';
@@ -28,8 +29,10 @@ import { CouponAccountDto, UpdateCouponDTO } from '../dto';
 import { DocCouponOutputDto } from '../dto/doc.output.dto';
 import { UpdateMatchDTO } from '../../../match/adapter/dto';
 import { AccountGuard } from '../../../account/adapter/guard/account.guard';
-import { PaginationQueryDTO } from '../../../_shared/adapter/dto';
 import { PaginatedResult, mapPaginated } from '../../../_shared/domain/pagination';
+import { OrganizationGuard } from '../../../organization/adapter/guard/organization.guard';
+import { RequireRole } from '../../../account/adapter/guard/require-role.decorator';
+import { OrganizationRole } from '../../../organization/framework/database/schema/organization_member.entity';
 
 @ApiTags('Coupon management')
 @ApiBearerAuth()
@@ -46,9 +49,25 @@ export class CouponController implements ICouponController {
     description: 'Fetch all Coupons in the DB',
   })
   // @ApiResponse({ type: [CouponAccountDTO] })
-  async all(@Query() query?: PaginationQueryDTO): Promise<PaginatedResult<Coupon>> {
-    const coupons = await this.couponService.fetchAll(query);
+  async all(@Query() query?: TournoiScopedQueryDTO, @Req() req?: any): Promise<PaginatedResult<Coupon>> {
+    const coupons = await this.couponService.fetchAll(query, req.account.id);
     return mapPaginated(coupons, (coupon) => CouponFactory.getCoupon(coupon));
+  }
+
+  @Get('organization/:organizationId')
+  @UseGuards(OrganizationGuard)
+  @RequireRole({
+    organizationRole: [OrganizationRole.OWNER, OrganizationRole.ADMIN],
+  })
+  async byOrganization(
+    @Param('organizationId') organizationId: string,
+    @Query() query?: TournoiScopedQueryDTO,
+  ): Promise<PaginatedResult<Coupon>> {
+    const coupons = await this.couponService.fetchByOrganization(organizationId, query);
+    return mapPaginated(coupons, (coupon) => ({
+      ...CouponFactory.getCoupon(coupon),
+      user: coupon.account,
+    } as Coupon));
   }
 
 
@@ -61,16 +80,16 @@ export class CouponController implements ICouponController {
     description: 'Fetch all pending Coupons in the DB',
   })
   // @ApiResponse({ type: [CouponAccountDTO] })
-  async getPendingCoupons(): Promise<Coupon[]> {
-    const coupons = await this.couponService.getPendingCoupons();
+  async getPendingCoupons(@Query('tournoiId') tournoiId?: string, @Req() req?: any): Promise<Coupon[]> {
+    const coupons = await this.couponService.getPendingCoupons(req.account.id, tournoiId);
     return coupons?.map((coupon) => CouponFactory.getCoupon(coupon));
   }
 
 
   @Get('search')
-  async search(@Query() param: Coupon): Promise<Coupon> {
+  async search(@Query() param: Coupon, @Req() req?: any): Promise<Coupon> {
     if (param) {
-      return CouponFactory.getCoupon(await this.couponService.search(param));
+      return CouponFactory.getCoupon(await this.couponService.search(param, req.account.id));
     }
   }
 
@@ -86,8 +105,8 @@ export class CouponController implements ICouponController {
     description: 'ID of the needed account',
   })
   @ApiResponse({ type: DocCouponOutputDto })
-  async show(@Param() { id }: IDParamDTO): Promise<Coupon> {
-    return CouponFactory.getCoupon(await this.couponService.fetchOne(id));
+  async show(@Param() { id }: IDParamDTO, @Req() req?: any): Promise<Coupon> {
+    return CouponFactory.getCoupon(await this.couponService.fetchOne(id, req.account.id));
   }
 
   /**
@@ -101,8 +120,12 @@ export class CouponController implements ICouponController {
   // @ApiBody({ type: RegisterAccoutDTO })
   // @ApiResponse({ type: DocUserOutputDTO })
   async create(
-    @Body() data: CouponAccountDto
+    @Body() data: CouponAccountDto,
+    @Req() req?: any,
   ): Promise<Coupon> {
+    if (req?.account?.id) {
+      data.user = req.account.id;
+    }
     const coupon = await this.couponService.add(data);
     if (coupon) return CouponFactory.getCoupon(coupon);
     return null;

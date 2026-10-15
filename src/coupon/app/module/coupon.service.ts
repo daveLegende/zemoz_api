@@ -6,15 +6,17 @@ import { PaginatedResult, PaginationQuery } from '../../../_shared/domain/pagina
 export abstract class ICouponService {
   abstract add(data: ICreateCouponDTO): Promise<Coupon>;
 
-  abstract fetchAll(query?: PaginationQuery): Promise<PaginatedResult<Coupon>>;
+  abstract fetchAll(query?: PaginationQuery, accountId?: string): Promise<PaginatedResult<Coupon>>;
 
-  abstract fetchOne(id: string): Promise<Coupon>;
+  abstract fetchByOrganization(organizationId: string, query?: PaginationQuery): Promise<PaginatedResult<Coupon>>;
+
+  abstract fetchOne(id: string, accountId?: string): Promise<Coupon>;
 
   abstract edit(data: IUpdateCouponDTO): Promise<Coupon>;
 
   abstract setState(id: string): Promise<boolean>;
 
-  abstract search(data: Partial<Coupon>): Promise<Coupon>;
+  abstract search(data: Partial<Coupon>, accountId?: string): Promise<Coupon>;
 
   abstract remove(id: string): Promise<boolean>;
 
@@ -24,6 +26,6 @@ export abstract class ICouponService {
 
   // abstract getMatchPendingCoupons(id: string): Promise<Coupon[]>;
 
-  abstract getPendingCoupons(): Promise<Coupon[]>;
+  abstract getPendingCoupons(accountId?: string, tournoiId?: string): Promise<Coupon[]>;
 
 }

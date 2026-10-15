@@ -21,13 +21,17 @@ export class OrganizationGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
     const account = request['account'] || request['admin'] || request['user'];
+    const roleOptions = this.reflector.getAllAndOverride<RequireRoleOptions>(REQUIRE_ROLE_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
 
     if (!account) {
       throw new UnauthorizedException('Compte non authentifié');
     }
 
-    // SUPER_ADMIN a accès à tout
-    if (account.platformRole === PlatformRole.SUPER_ADMIN) {
+    // SUPER_ADMIN a accès à tout, sauf si la route l'exclut explicitement.
+    if (account.platformRole === PlatformRole.SUPER_ADMIN && roleOptions?.allowPlatformSuperAdmin !== false) {
       return true;
     }
 
@@ -53,11 +57,6 @@ export class OrganizationGuard implements CanActivate {
     if (!membership) {
       throw new ForbiddenException('Accès refusé à cette organisation');
     }
-
-    const roleOptions = this.reflector.getAllAndOverride<RequireRoleOptions>(REQUIRE_ROLE_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
 
     if (roleOptions?.organizationRole) {
       const requiredRoles = Array.isArray(roleOptions.organizationRole)

@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { ITicketService } from '../../../ticket/app/module';
 import { ITicketRepository, Ticket } from '../../../ticket/domain';
+import { TicketEntity } from '../../../ticket/framework/database/schema/ticket.entity';
 import { TicketAccoutDTO, UpdateTicketDTO } from '../dto';
 import { TicketFactory } from '../ticket.factory';
 import { IUserRepository } from '../../../account/domain';
@@ -34,9 +35,13 @@ export class TicketService implements ITicketService {
   }
 
 
-  async fetchAll(query?: PaginationQuery): Promise<PaginatedResult<Ticket>> {
+  async fetchAll(query?: PaginationQuery, accountId?: string): Promise<PaginatedResult<Ticket>> {
     try {
+      const where: FindOptionsWhere<TicketEntity> = {};
+      if (query?.tournoiId) where.tournoi = { id: query.tournoiId };
+      if (accountId) where.account = { id: accountId };
       return await paginateQuery(this.ticketRepository.tickets, query, {
+        where,
         relations: { account: true }
       });
     } catch (error) {
@@ -45,11 +50,11 @@ export class TicketService implements ITicketService {
     }
   }
 
-  async fetchOne(id: string): Promise<Ticket> {
+  async fetchOne(id: string, accountId?: string): Promise<Ticket> {
     try {
       const ticket = await this.ticketRepository.tickets.findOne(
         {
-          where: { id: id },
+          where: { id, ...(accountId && { account: { id: accountId } }) },
           relations: { account: true }
         }
       );
@@ -63,8 +68,10 @@ export class TicketService implements ITicketService {
     }
   }
 
-  async search(data: Partial<Ticket>): Promise<Ticket> {
-    return await this.ticketRepository.tickets.findOneBy({ ...data });
+  async search(data: Partial<Ticket>, accountId?: string): Promise<Ticket> {
+    return await this.ticketRepository.tickets.findOne({
+      where: { ...data, ...(accountId && { account: { id: accountId } }) },
+    });
   }
 
   private async generateTicketIdentifier(
@@ -137,11 +144,19 @@ export class TicketService implements ITicketService {
     }
 
     const matchExist = matchs?.length
-      ? await this.matchRepository.matchs.findByIds(matchs)
+      ? await this.matchRepository.matchs.find({
+          where: matchs.map((id) => ({ id })),
+          relations: { tournoi: true },
+        })
       : [];
 
     if (matchs?.length && matchExist.length !== matchs.length) {
       throw new NotFoundException('Un ou plusieurs matchs sont introuvables');
+    }
+
+    const tournoiIds = new Set(matchExist.map((match) => match.tournoi?.id ?? null));
+    if (tournoiIds.size > 1) {
+      throw new BadRequestException("Les matchs d'un ticket doivent appartenir au même tournoi");
     }
 
     if (userExist.solde < amount) {
@@ -156,15 +171,16 @@ export class TicketService implements ITicketService {
       normalizedMatchDate
     );
 
-    const ticket = await this.ticketRepository.tickets.create(
-      await TicketFactory.create({
+    const ticketData = await TicketFactory.create({
         ...data,
         code: barcode,
         qrCode: qrCodeImage,
         date: normalizedMatchDate,  // Date des matchs
         position: TicketPosition.SORTIE,  // Initialement en dehors
-      } as any, userExist as any, matchExist),
-    );
+      } as any, userExist as any, matchExist);
+    ticketData.tournoi = matchExist[0]?.tournoi;
+
+    const ticket = await this.ticketRepository.tickets.create(ticketData);
 
     userExist.solde -= amount;
     await this.userRepository.users.update(userExist);

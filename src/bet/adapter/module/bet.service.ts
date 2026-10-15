@@ -27,7 +27,14 @@ export class BetService implements IBetService {
 
   async fetchAll(query?: PaginationQuery): Promise<PaginatedResult<Bet>> {
     try {
+      const where = query?.tournoiId
+        ? [
+            { competition: { id: query.tournoiId } },
+            { match: { tournoi: { id: query.tournoiId } } },
+          ]
+        : {};
       return await paginateQuery(this.betsRepository.bets, query, {
+        where,
         relations: { match: true, competition: true }
       });
     } catch (error) {

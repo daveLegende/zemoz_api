@@ -37,6 +37,8 @@ import { PlayerFactory } from '../player.factory';
 import { TeamPlayerFactory } from '../team-player.factory';
 import { DocPlayerOutputDTO } from '../dto/doc.player.dto';
 import { AdminGuard } from '../../../account/adapter/guard/auth.guard';
+import { AccountGuard } from '../../../account/adapter/guard/account.guard';
+import { TournoiGuard } from '../../../tournoi/adapter/guard/tournoi.guard';
   
   @ApiTags('players management')
   @ApiBearerAuth()
@@ -66,6 +68,7 @@ import { AdminGuard } from '../../../account/adapter/guard/auth.guard';
     }
 
     @Get('tournoi/:tournoiId')
+    @UseGuards(AccountGuard, TournoiGuard)
     @ApiOperation({
       summary: 'Joueurs d\'un tournoi',
       description: 'Retourne toutes les inscriptions TeamPlayer d\'un tournoi',

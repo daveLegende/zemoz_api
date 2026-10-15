@@ -6,6 +6,7 @@ import {
   Patch,
   Param,
   Query,
+  Req,
   Delete,
   UseInterceptors,
   UploadedFile,
@@ -20,7 +21,7 @@ import {
   ApiConsumes,
   ApiBearerAuth,
 } from '@nestjs/swagger';
-import { IDParamDTO, PaginationQueryDTO } from '../../../_shared/adapter/dto';
+import { IDParamDTO, TournoiScopedQueryDTO } from '../../../_shared/adapter/dto';
 import { TournoiCouponFactory } from '../tournoi_coupon.factory';
 import { TournoiCouponAccountDto, UpdateTournoiCouponDTO } from '../dto';
 import { DocTournoiCouponOutputDto } from '../dto/doc.output.dto';
@@ -28,10 +29,13 @@ import { UserGuard, AdminGuard } from '../../../account/adapter/guard/auth.guard
 import { ITournoiCouponController, ITournoiCouponService } from '../../../tournoiCoupon/app/module';
 import { TournoiCoupon } from '../../../tournoiCoupon/domain';
 import { PaginatedResult, mapPaginated } from '../../../_shared/domain/pagination';
+import { OrganizationGuard } from '../../../organization/adapter/guard/organization.guard';
+import { RequireRole } from '../../../account/adapter/guard/require-role.decorator';
+import { OrganizationRole } from '../../../organization/framework/database/schema/organization_member.entity';
 
 @ApiTags('Tournoi Coupon management')
 @ApiBearerAuth()
-@UseGuards(UserGuard, AdminGuard)
+@UseGuards(UserGuard)
 @Controller('tournoi-coupons')
 export class TournoiCouponController implements ITournoiCouponController {
   constructor(private readonly tournoiCouponService: ITournoiCouponService) { }
@@ -44,16 +48,29 @@ export class TournoiCouponController implements ITournoiCouponController {
     description: 'Fetch all Tournoi Coupons in the DB',
   })
   // @ApiResponse({ type: [CouponAccountDTO] })
-  async all(@Query() query?: PaginationQueryDTO): Promise<PaginatedResult<TournoiCoupon>> {
-    const coupons = await this.tournoiCouponService.fetchAll(query);
+  async all(@Query() query?: TournoiScopedQueryDTO, @Req() req?: any): Promise<PaginatedResult<TournoiCoupon>> {
+    const coupons = await this.tournoiCouponService.fetchAll(query, req.account.id);
+    return mapPaginated(coupons, (coupon) => TournoiCouponFactory.getCoupon(coupon));
+  }
+
+  @Get('organization/:organizationId')
+  @UseGuards(OrganizationGuard)
+  @RequireRole({
+    organizationRole: [OrganizationRole.OWNER, OrganizationRole.ADMIN],
+  })
+  async byOrganization(
+    @Param('organizationId') organizationId: string,
+    @Query() query?: TournoiScopedQueryDTO,
+  ): Promise<PaginatedResult<TournoiCoupon>> {
+    const coupons = await this.tournoiCouponService.fetchByOrganization(organizationId, query);
     return mapPaginated(coupons, (coupon) => TournoiCouponFactory.getCoupon(coupon));
   }
 
 
   @Get('search')
-  async search(@Query() param: TournoiCoupon): Promise<TournoiCoupon> {
+  async search(@Query() param: TournoiCoupon, @Req() req?: any): Promise<TournoiCoupon> {
     if (param) {
-      return TournoiCouponFactory.getCoupon(await this.tournoiCouponService.search(param));
+      return TournoiCouponFactory.getCoupon(await this.tournoiCouponService.search(param, req.account.id));
     }
   }
 
@@ -69,8 +86,8 @@ export class TournoiCouponController implements ITournoiCouponController {
     description: 'ID of the needed account',
   })
   @ApiResponse({ type: DocTournoiCouponOutputDto })
-  async show(@Param() { id }: IDParamDTO): Promise<TournoiCoupon> {
-    return TournoiCouponFactory.getCoupon(await this.tournoiCouponService.fetchOne(id));
+  async show(@Param() { id }: IDParamDTO, @Req() req?: any): Promise<TournoiCoupon> {
+    return TournoiCouponFactory.getCoupon(await this.tournoiCouponService.fetchOne(id, req.account.id));
   }
 
   /**
@@ -78,6 +95,7 @@ export class TournoiCouponController implements ITournoiCouponController {
    * @method POST
    */
   @Post()
+  @UseGuards(AdminGuard)
   @ApiOperation({
     summary: 'Create Tournoi Coupon',
   })
@@ -95,6 +113,7 @@ export class TournoiCouponController implements ITournoiCouponController {
    */
 
   @Patch()
+  @UseGuards(AdminGuard)
   @ApiBody({ type: UpdateTournoiCouponDTO })
   @ApiResponse({ type: DocTournoiCouponOutputDto })
   async update(
@@ -104,6 +123,7 @@ export class TournoiCouponController implements ITournoiCouponController {
   }
 
   @Patch('state/:id')
+  @UseGuards(AdminGuard)
   // @HasPermission(AccessEnum.CAN_SET_USER_STATE)
   @ApiParam({ type: String, name: 'id', description: 'ID of the coupon' })
   @ApiResponse({ type: Boolean })
@@ -115,6 +135,7 @@ export class TournoiCouponController implements ITournoiCouponController {
    * @method DELETE
    */
   @Delete(':id')
+  @UseGuards(AdminGuard)
   // @HasPermission(AccessEnum.CAN_DELETE_USER)
   @ApiOperation({ summary: 'Remove coupon' })
   @ApiParam({
@@ -129,6 +150,7 @@ export class TournoiCouponController implements ITournoiCouponController {
   
 
   @Post('check-tournoi-coupons')
+  @UseGuards(AdminGuard)
   @ApiOperation({
     summary: 'Check Tournoi Coupons',
   })

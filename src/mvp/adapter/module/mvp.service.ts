@@ -31,7 +31,9 @@ export class MVPService implements IMVPService {
 
   async fetchAll(query?: PaginationQuery): Promise<PaginatedResult<MVP>> {
     try {
+      const where = query?.tournoiId ? { match: { tournoi: { id: query.tournoiId } } } : {};
       return await paginateQuery(this.mvpRepository.mvps, query, {
+        where,
         relations: {
           user: true,
           match: { tournoi: true },

@@ -12,10 +12,13 @@ import { CouponFactory } from '../coupon.factory';
 import { IBetRepository } from '../../../bet/domain/data.abstract';
 import { ICouponBetRepository } from '../../../couponBet/domain/data.abstract';
 import { BetStatus, CouponBet } from '../../../couponBet/domain';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager, FindOptionsWhere } from 'typeorm';
 import { CouponEntity } from '../../../coupon/framework/schema/coupon.entity';
 import { AccountEntity as UserEntity } from '../../../account/framework/database/schema/account.entity';
 import { CouponBetEntity } from '../../../couponBet/framework/schema/coupon_bet.entity';
+import { TournoiEntity } from '../../../tournoi/framework/database/schema/tournoi.entity';
+import { OrganizationAccountEntity } from '../../../organizationAccount/framework/database/schema/organization_account.entity';
+import { asMoney } from '../../../organizationAccount/domain';
 import { IUpdateMatchDTO } from '../../../match/app/dto';
 import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_shared/domain/pagination';
 
@@ -35,10 +38,17 @@ export class CouponService {
   ) { }
 
   // Récupérer tous les coupons avec relations
-  async fetchAll(query?: PaginationQuery): Promise<PaginatedResult<Coupon>> {
+  async fetchAll(
+    query?: PaginationQuery,
+    accountId?: string,
+  ): Promise<PaginatedResult<Coupon>> {
+    const where: FindOptionsWhere<CouponEntity> = {};
+    if (query?.tournoiId) where.tournoi = { id: query.tournoiId };
+    if (accountId) where.account = { id: accountId } as Coupon['account'];
     return await paginateQuery(this.couponsRepository.coupons, query, {
+      where,
       relations: {
-        user: true,
+        account: true,
         couponBets: {
           bet: { match: { home: { inscriptions: { player: true } }, away: { inscriptions: { player: true } } } },
         },
@@ -47,9 +57,30 @@ export class CouponService {
     });
   }
 
-  async fetchOne(id: string): Promise<Coupon> {
+  async fetchByOrganization(
+    organizationId: string,
+    query?: PaginationQuery,
+  ): Promise<PaginatedResult<Coupon>> {
+    const where: FindOptionsWhere<CouponEntity> = {
+      tournoi: { organization: { id: organizationId } },
+    };
+    if (query?.tournoiId) {
+      where.tournoi = { id: query.tournoiId, organization: { id: organizationId } };
+    }
+    return await paginateQuery(this.couponsRepository.coupons, query, {
+      where,
+      relations: {
+        account: true,
+        tournoi: { organization: true },
+        couponBets: { bet: { match: true } },
+      },
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  async fetchOne(id: string, accountId?: string): Promise<Coupon> {
     const coupon = await this.couponsRepository.coupons.findOne({
-      where: { id },
+      where: { id, ...(accountId && { account: { id: accountId } }) },
       relations: {
         account: true,
         couponBets: { bet: { match: true } },
@@ -60,8 +91,10 @@ export class CouponService {
   }
 
   /* ================= SEARCH ================= */
-  async search(data: Partial<Coupon>): Promise<Coupon> {
-    return await this.couponsRepository.coupons.findOneBy(data);
+  async search(data: Partial<Coupon>, accountId?: string): Promise<Coupon> {
+    return await this.couponsRepository.coupons.findOne({
+      where: { ...data, ...(accountId && { account: { id: accountId } }) },
+    });
   }
 
   // Ajouter un coupon avec ses CouponBets (TRANSACTIONNEL)
@@ -74,8 +107,12 @@ export class CouponService {
     if (amount < 100 || amount > 100000)
       throw new BadRequestException('Mise invalide (100 à 100000)');
 
-    if (amount > userExisted.solde)
+    this.logger.log(`💰 Verif Solde Coupon: User ID=${userExisted.id} (${userExisted.firstname} ${userExisted.lastname}), Solde DB=${userExisted.solde} (asMoney=${asMoney(userExisted.solde)} FCFA), Mise=${amount} FCFA`);
+
+    if (amount > asMoney(userExisted.solde)) {
+      this.logger.warn(`❌ Solde insuffisant pour ${userExisted.id}: Solde=${userExisted.solde}, Mise=${amount}`);
       throw new BadRequestException('Solde insuffisant');
+    }
 
     let totalOdds = 1;
 
@@ -146,13 +183,30 @@ export class CouponService {
       if (!lockedUser) throw new NotFoundException('Utilisateur non trouvé');
 
       // Re-vérifier le solde après verrouillage
-      if (amount > lockedUser.solde) {
+      if (amount > asMoney(lockedUser.solde)) {
         throw new BadRequestException('Solde insuffisant');
       }
 
+      const tournoi = detectedTournoiId
+        ? await manager.findOne(TournoiEntity, {
+            where: { id: detectedTournoiId },
+            relations: { organization: true },
+          })
+        : null;
+      const organizationAccount = tournoi?.organization?.id
+        ? await this.lockOrganizationAccount(manager, tournoi.organization.id)
+        : null;
+
       // Débiter le solde utilisateur
-      lockedUser.solde -= amount;
+      lockedUser.solde = asMoney(lockedUser.solde) - amount;
       await manager.save(lockedUser);
+
+      if (organizationAccount) {
+        organizationAccount.tresorerie = asMoney(organizationAccount.tresorerie) + amount;
+        organizationAccount.expositionOuverte =
+          asMoney(organizationAccount.expositionOuverte) + (gains - amount);
+        await manager.save(organizationAccount);
+      }
 
       // Création du coupon
       const couponData = await CouponFactory.create({ ...data, totalOdds, gains }, lockedUser as any);
@@ -187,11 +241,13 @@ export class CouponService {
 
 
   // Récupérer tous les coupons avec relations
-  async getPendingCoupons(tournoiId?: string): Promise<Coupon[]> {
-    const where: any = { etat: CouponState.PENDING };
-    if (tournoiId) {
-      where.tournoi = { id: tournoiId };
-    }
+  async getPendingCoupons(
+    accountId?: string,
+    tournoiId?: string,
+  ): Promise<Coupon[]> {
+    const where: Partial<Coupon> = { etat: CouponState.PENDING };
+    if (tournoiId) where.tournoi = { id: tournoiId };
+    if (accountId) where.account = { id: accountId } as Coupon['account'];
     return await this.couponsRepository.coupons.find({
       where,
       relations: {
@@ -404,5 +460,27 @@ export class CouponService {
       this.logger.error(`❌ Erreur lors du paiement du coupon ${coupon.id}: ${error.message}`);
       throw error;
     }
+  }
+
+  private async lockOrganizationAccount(
+    manager: EntityManager,
+    organizationId: string,
+  ): Promise<OrganizationAccountEntity> {
+    let organizationAccount = await manager
+      .createQueryBuilder(OrganizationAccountEntity, 'oa')
+      .setLock('pessimistic_write')
+      .where('oa.organization_id = :organizationId', { organizationId })
+      .getOne();
+
+    if (!organizationAccount) {
+      this.logger.log(`Création automatique du compte de trésorerie pour l'organisation ${organizationId}`);
+      const newAccount = manager.create(OrganizationAccountEntity, {
+        organization: { id: organizationId } as any,
+        tresorerie: 0,
+        expositionOuverte: 0,
+      });
+      organizationAccount = await manager.save(newAccount);
+    }
+    return organizationAccount;
   }
 }

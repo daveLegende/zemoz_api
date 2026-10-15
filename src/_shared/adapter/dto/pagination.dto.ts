@@ -18,14 +18,7 @@ export class PaginationQueryDTO implements PaginationQuery {
   @Min(1)
   @Max(100)
   limit?: number;
-}
 
-/**
- * DTO de pagination étendu avec filtrage optionnel par tournoi.
- * Réutilisable par tous les controllers qui exposent des ressources scopées
- * par tournoi (teams, matchs, poules, etc.).
- */
-export class TournoiScopedQueryDTO extends PaginationQueryDTO {
   @ApiPropertyOptional({
     description: 'Filtrer les résultats par ID de tournoi',
     type: String,
@@ -35,3 +28,6 @@ export class TournoiScopedQueryDTO extends PaginationQueryDTO {
   @IsUUID()
   tournoiId?: string;
 }
+
+/** DTO explicite pour les contrôleurs dont les ressources sont liées à un tournoi. */
+export class TournoiScopedQueryDTO extends PaginationQueryDTO {}

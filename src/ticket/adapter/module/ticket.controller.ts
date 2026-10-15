@@ -7,6 +7,7 @@ import {
   Param,
   Query,
   Delete,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -18,7 +19,7 @@ import {
   ApiConsumes,
   ApiBearerAuth,
 } from '@nestjs/swagger';
-import { IDParamDTO, PaginationQueryDTO } from '../../../_shared/adapter/dto';
+import { IDParamDTO, TournoiScopedQueryDTO } from '../../../_shared/adapter/dto';
 import { RegisterAccoutDTO, DocUserOutputDTO } from '../../../account/adapter/dto';
 import { TicketFactory } from '../ticket.factory';
 import { ITicketController, ITicketService } from '../../app/module';
@@ -41,15 +42,15 @@ export class TicketController implements ITicketController {
     summary: 'Tickets list',
     description: 'Fetch all Tickets in the DB',
   })
-  async all(@Query() query?: PaginationQueryDTO): Promise<PaginatedResult<Ticket>> {
-    const Tickets = await this.ticketService.fetchAll(query);
+  async all(@Query() query?: TournoiScopedQueryDTO, @Req() req?: any): Promise<PaginatedResult<Ticket>> {
+    const Tickets = await this.ticketService.fetchAll(query, req.account.id);
     return mapPaginated(Tickets, (Ticket) => TicketFactory.getTicket(Ticket));
   }
 
   @Get('search')
-  async search(@Query() param: Ticket): Promise<Ticket> {
+  async search(@Query() param: Ticket, @Req() req?: any): Promise<Ticket> {
     if (param) {
-      return TicketFactory.getTicket(await this.ticketService.search(param));
+      return TicketFactory.getTicket(await this.ticketService.search(param, req.account.id));
     }
   }
 
@@ -64,8 +65,8 @@ export class TicketController implements ITicketController {
     description: 'ID of the needed account',
   })
   @ApiResponse({ type: DocTicketOutputDTO })
-  async show(@Param() { id }: IDParamDTO): Promise<Ticket> {
-    return TicketFactory.getTicket(await this.ticketService.fetchOne(id));
+  async show(@Param() { id }: IDParamDTO, @Req() req?: any): Promise<Ticket> {
+    return TicketFactory.getTicket(await this.ticketService.fetchOne(id, req.account.id));
   }
 
   @Post()

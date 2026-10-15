@@ -24,7 +24,9 @@ import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_share
   
     async fetchAll(query?: PaginationQuery): Promise<PaginatedResult<Prononstic>> {
       try {
+        const where = query?.tournoiId ? { match: { tournoi: { id: query.tournoiId } } } : {};
         return await paginateQuery(this.pronosRepository.pronos, query, {
+          where,
           relations: { match: true, user: true }
         });
       } catch (error) {

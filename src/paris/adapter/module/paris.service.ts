@@ -24,7 +24,9 @@ export class ParisService implements IParisService {
 
   async fetchAll(query?: PaginationQuery): Promise<PaginatedResult<Paris>> {
     try {
+      const where = query?.tournoiId ? { match: { tournoi: { id: query.tournoiId } } } : {};
       return await paginateQuery(this.parisRepository.paris, query, {
+        where,
         relations: { match: true, user: true }
       });
     } catch (error) {

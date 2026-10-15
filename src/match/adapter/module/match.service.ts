@@ -70,6 +70,29 @@ export class MatchService implements IMatchService {
       throw error;
     }
   }
+
+  async fetchByState(
+    state: MatchState,
+    query?: PaginationQuery,
+    tournoiId?: string,
+  ): Promise<PaginatedResult<Match>> {
+    try {
+      const where: any = { etat: state };
+      if (tournoiId) where.tournoi = { id: tournoiId };
+      return await paginateQuery(this.matchRepository.matchs, query, {
+        where,
+        relations: {
+          home: { inscriptions: { player: true } },
+          away: { inscriptions: { player: true } },
+          bets: true,
+        },
+        order: { date: 'ASC' },
+      });
+    } catch (error) {
+      this.logger.error(error.message, 'ERROR::MatchService.fetchByState');
+      throw error;
+    }
+  }
   
   async fetchMatchEvents(id: string, tournoiId?: string): Promise<MatchEvent[]> {
     try {

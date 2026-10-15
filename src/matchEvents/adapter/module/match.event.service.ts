@@ -26,7 +26,9 @@ import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_share
   
     async fetchAll(query?: PaginationQuery): Promise<PaginatedResult<MatchEvent>> {
       try {
+        const where = query?.tournoiId ? { match: { tournoi: { id: query.tournoiId } } } : {};
         return await paginateQuery(this.eventRepository.events, query, {
+            where,
             relations: { match: true, joueur: true, equipe: true }
         });
       } catch (error) {

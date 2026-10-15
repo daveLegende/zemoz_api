@@ -12,9 +12,28 @@ export class OrganizationAccountEntity extends ATimestamp implements Organizatio
   @JoinColumn({ name: 'organization_id' })
   organization: OrganizationEntity;
 
-  @Column({ type: 'decimal', precision: 14, scale: 2, default: 0 })
+  @Column({
+    type: 'decimal',
+    precision: 14,
+    scale: 2,
+    default: 0,
+    transformer: {
+      to: (v: number) => v,
+      from: (v: string | number | null | undefined): number => Number(v ?? 0),
+    },
+  })
   tresorerie: number;
 
-  @Column({ type: 'decimal', precision: 14, scale: 2, default: 0, name: 'exposition_ouverte' })
+  @Column({
+    type: 'decimal',
+    precision: 14,
+    scale: 2,
+    default: 0,
+    name: 'exposition_ouverte',
+    transformer: {
+      to: (v: number) => v,
+      from: (v: string | number | null | undefined): number => Number(v ?? 0),
+    },
+  })
   expositionOuverte: number;
 }

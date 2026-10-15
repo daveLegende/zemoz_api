@@ -227,8 +227,8 @@ import { RegisterAccountDTO } from '../../dto';
 
 const OTP_TTL_MS = 5 * 60 * 1000;
 const OTP_MAX_ATTEMPTS = 5;
-const ACCESS_TOKEN_TTL = '1h';
-const REFRESH_TOKEN_TTL = '7d';
+const ACCESS_TOKEN_TTL = '10d';
+const REFRESH_TOKEN_TTL = '30d';
 
 @Injectable()
 export class AuthService {

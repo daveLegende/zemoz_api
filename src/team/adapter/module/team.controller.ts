@@ -53,6 +53,17 @@ export class TeamController implements ITeamController {
     return mapPaginated(teams, (team) => TeamFactory.getTeam(team));
   }
 
+  @Get('tournoi/:tournoiId')
+  @ApiOperation({ summary: 'List teams for a tournament' })
+  @ApiParam({ type: String, name: 'tournoiId', description: 'Tournament ID' })
+  async allByTournoi(
+    @Param('tournoiId') tournoiId: string,
+    @Query() query?: TournoiScopedQueryDTO,
+  ): Promise<PaginatedResult<Team>> {
+    const teams = await this.teamService.fetchAll(query, tournoiId);
+    return mapPaginated(teams, (team) => TeamFactory.getTeam(team));
+  }
+
 
   @Get('search')
   async search(@Query() param: TeamAccoutDTO): Promise<Team> {

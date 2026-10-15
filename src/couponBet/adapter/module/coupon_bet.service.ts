@@ -31,7 +31,15 @@ export class CouponBetService implements ICouponBetService {
   }
 
   async fetchAll(query?: PaginationQuery): Promise<PaginatedResult<CouponBet>> {
+    const where = query?.tournoiId
+      ? [
+          { coupon: { tournoi: { id: query.tournoiId } } },
+          { bet: { competition: { id: query.tournoiId } } },
+          { bet: { match: { tournoi: { id: query.tournoiId } } } },
+        ]
+      : {};
     return await paginateQuery(this.couponBetsRepository.couponBets, query, {
+      where,
       relations: { bet: true, coupon: true },
     });
   }

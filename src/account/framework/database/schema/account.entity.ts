@@ -30,7 +30,14 @@ export class AccountEntity extends ATimestamp implements Account {
   @Column({ unique: true })
   phone: string;
 
-  @Column({ nullable: true, default: 0 })
+  @Column({
+    type: 'numeric',
+    default: 0,
+    transformer: {
+      to: (value: number) => value,
+      from: (value: string | number | null | undefined): number => Number(value ?? 0),
+    },
+  })
   solde: number;
 
   @Column({ nullable: true, enum: SexEnum })

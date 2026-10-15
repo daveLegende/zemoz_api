@@ -188,6 +188,21 @@ describe('MatchService — updateScore (multi-tournoi)', () => {
     );
   });
 
+  it('filtre les matchs par état et tournoi tout en conservant la pagination', async () => {
+    matchRepo.matchs.findAndCount.mockResolvedValue([[], 0]);
+
+    await service.fetchByState(MatchState.EN_COURS, { page: 2, limit: 5 }, 'tournoi-uuid-1');
+
+    expect(matchRepo.matchs.findAndCount).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { etat: MatchState.EN_COURS, tournoi: { id: 'tournoi-uuid-1' } },
+        skip: 5,
+        take: 5,
+        order: { date: 'ASC' },
+      }),
+    );
+  });
+
   it('les buts du Tournoi A ne doivent PAS affecter l\'inscription du Tournoi B pour le même joueur', async () => {
     // Simule deux inscriptions distinctes pour le même joueur dans deux tournois
     const playerId = 'player-uuid-1';

@@ -9,6 +9,7 @@ import { BetRepositoryModule } from '../../../bet/framework/bet.module.repositor
 import { CouponBetRepositoryModule } from '../../../couponBet/framework/coupon.module.repository';
 import { MatchRepositoryModule } from '../../../match/framework/database/match.repository.module';
 import { MatchModule } from '../../../match/adapter/module';
+import { OrganizationModule } from '../../../organization/adapter/module/organization.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { MatchModule } from '../../../match/adapter/module';
     forwardRef(() => MatchModule),
     UserRepositoryModule,
     AccountRepositoryModule,
+    OrganizationModule,
   ],
   controllers: [CouponController],
   providers: [{ provide: ICouponService, useClass: CouponService }],

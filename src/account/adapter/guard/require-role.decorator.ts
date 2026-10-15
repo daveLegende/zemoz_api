@@ -8,7 +8,11 @@ export const REQUIRE_ROLE_KEY = 'require_role';
 export interface RequireRoleOptions {
   platformRole?: PlatformRole | PlatformRole[];
   organizationRole?: OrganizationRole | OrganizationRole[];
+  allowPlatformSuperAdmin?: boolean;
   tournoiRole?: TournoiRole | TournoiRole[];
 }
 
 export const RequireRole = (options: RequireRoleOptions) => SetMetadata(REQUIRE_ROLE_KEY, options);
+
+/** Alias demandé par le back-office : @Roles(PlatformRole.SUPER_ADMIN) */
+export const Roles = (...roles: PlatformRole[]) => RequireRole({ platformRole: roles });

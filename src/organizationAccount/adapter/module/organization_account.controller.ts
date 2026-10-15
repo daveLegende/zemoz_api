@@ -14,7 +14,7 @@ export class OrganizationAccountController implements IOrganizationAccountContro
   constructor(private readonly organizationAccountService: IOrganizationAccountService) {}
 
   @Get(':organizationId')
-  @RequireRole({ platformRole: [PlatformRole.USER, PlatformRole.SUPER_ADMIN] })
+  @RequireRole({ platformRole: [PlatformRole.USER, PlatformRole.SUPER_ADMIN, PlatformRole.ORGANIZER] })
   @ApiOperation({
     summary: 'Trésorerie organisation',
     description: 'Lit tresorerie, expositionOuverte et disponible (tresorerie - expositionOuverte)',

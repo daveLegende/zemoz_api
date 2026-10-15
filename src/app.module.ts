@@ -12,6 +12,7 @@ import { AppService } from './app.service';
 import { HttpExceptionFilter } from './_shared/adapter/exception/http-exception.filter';
 import { AccountRepositoryModule } from './account/framework/database/account.repository.module';
 import { AuthModule as AccountAuthModule } from './account/adapter/module/auth/auth.module';
+import { AccountModule } from './account/adapter/module/account.module';
 import { AccountGuardModule } from './account/adapter/guard/account-guard.module';
 // Anciens modules utilisateurs & admin remplacés par Account :
 
@@ -44,6 +45,7 @@ import { OrganizationAccountModule } from './organizationAccount/adapter/module/
   imports: [
     AccountRepositoryModule,
     AccountAuthModule,
+    AccountModule,
     AccountGuardModule, // @Global() — fournit AccountGuard à toute l'application
     // UserModule, 
     // AuthModule,

@@ -10,6 +10,7 @@ import { ITransactionRepository, Transaction, TransactionType } from '../../../t
 import { PassAccountDto, TransactionAccountDto, UpdateTransactionDTO } from '../dto';
 import { IUserRepository, IAdminRepository } from '../../../account/domain';
 import { HashFactory } from '../../../account/adapter/guard/hash.factory';
+import { asMoney } from '../../../organizationAccount/domain';
 import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_shared/domain/pagination';
   
   
@@ -25,7 +26,7 @@ import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_share
     async fetchAll(query?: PaginationQuery): Promise<PaginatedResult<Transaction>> {
       try {
         return await paginateQuery(this.transactionRepository.transactions, query, {
-          relations: { admin: true, user: true },
+          relations: { account: true },
           order: {
             createdAt: 'ASC',
           },
@@ -78,7 +79,7 @@ import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_share
         const pourcentage = amount * (2/100);
 
         if (type === TransactionType.DEPOT) {
-          userE.solde += amount - pourcentage;
+          userE.solde = asMoney(userE.solde) + (amount - pourcentage);
           data.frais = pourcentage;
           const transac = await this.transactionRepository.transactions.create(
             await TransactionFactory.create(data, userE as any),
@@ -86,8 +87,8 @@ import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_share
           await this.userRepository.users.update(userE);
           return transac;
         } else {
-          if (userE.solde < amount) throw new BadRequestException("Solde insuffisant");
-          userE.solde -= amount;
+          if (asMoney(userE.solde) < amount) throw new BadRequestException("Solde insuffisant");
+          userE.solde = asMoney(userE.solde) - amount;
           data.frais = 0;
           const transac = await this.transactionRepository.transactions.create(
             await TransactionFactory.create(data, userE as any),

@@ -1,6 +1,7 @@
 export interface PaginationQuery {
   page?: number;
   limit?: number;
+  tournoiId?: string;
 }
 
 export interface PaginatedResult<T> {

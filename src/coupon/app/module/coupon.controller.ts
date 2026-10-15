@@ -23,5 +23,5 @@ export abstract class ICouponController {
 
   // abstract getMatchPendingCoupons(param: IIDParamDTO): Promise<Coupon[]>;
 
-  abstract getPendingCoupons(): Promise<Coupon[]>;
+  abstract getPendingCoupons(tournoiId?: string): Promise<Coupon[]>;
 }

@@ -24,7 +24,9 @@ import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_share
   
     async fetchAll(query?: PaginationQuery): Promise<PaginatedResult<Info>> {
       try {
-        return await paginateQuery(this.infoRepository.infos, query, {    
+        const where = query?.tournoiId ? { tournoi: { id: query.tournoiId } } : {};
+        return await paginateQuery(this.infoRepository.infos, query, {
+          where,
           order: {
             createdAt: 'ASC',
           }

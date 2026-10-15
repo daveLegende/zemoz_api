@@ -29,7 +29,15 @@ export class TournoiCouponBetService implements ITournoiCouponBetService {
   }
 
   async fetchAll(query?: PaginationQuery): Promise<PaginatedResult<TournoiCouponBet>> {
+    const where = query?.tournoiId
+      ? [
+          { tournoiCoupon: { tournoi: { id: query.tournoiId } } },
+          { bet: { competition: { id: query.tournoiId } } },
+          { bet: { match: { tournoi: { id: query.tournoiId } } } },
+        ]
+      : {};
     return paginateQuery(this.tournoiCouponBetsRepository.tournoiCouponBets, query, {
+      where,
       relations: { bet: true, tournoiCoupon: true },
     });
   }

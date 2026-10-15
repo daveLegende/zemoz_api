@@ -28,19 +28,22 @@ import { IArbitreController, IArbitreService } from '../../app/module';
 import { Arbitre } from '../../domain';
 import { ArbitreFactory } from '../arbitre.factory';
 import { ArbitreAccountDto, DocArbitreOutputDto, UpdateArbitreDTO } from '../dto';
-import { AdminGuard } from '../../../account/adapter/guard/auth.guard';
+import { AccountGuard } from '../../../account/adapter/guard/account.guard';
+import { AdminGuard } from '../../../account/adapter/guard/admin.guard';
+import { TournoiGuard } from '../../../tournoi/adapter/guard/tournoi.guard';
 import { memoryStorage } from 'multer';
 import { PaginationQueryDTO } from '../../../_shared/adapter/dto';
 import { PaginatedResult, mapPaginated } from '../../../_shared/domain/pagination';
   
   @ApiTags('Arbitres management')
-  @UseGuards(AdminGuard)
+  @UseGuards(AccountGuard)
   @ApiBearerAuth()
   @Controller('arbitres')
   export class ArbitreController implements IArbitreController {
     constructor(private readonly arbitreService: IArbitreService) {}
   
     @Get()
+    @UseGuards(TournoiGuard)
     // @HasPermission(AccessEnum.CAN_SHOW_USER_LIST)
     @ApiConsumes('multipart/form-data', 'application/json')
     @ApiOperation({
@@ -48,9 +51,8 @@ import { PaginatedResult, mapPaginated } from '../../../_shared/domain/paginatio
       description: 'Fetch all Arbitres in the DB',
     })
     // @ApiResponse({ type: [ArbitreAccountDTO] })\
-    // NOTE: IArbitreService n'accepte pas de tournoiId — le filtrage par tournoi
-    // n'est pas implémenté côté service. Pour l'activer, ajouter tournoiId? aux
-    // méthodes de IArbitreService et de l'implémentation ArbitreService.
+    // Les comptes d'organisation doivent fournir un tournoi auquel ils sont membres;
+    // le service filtre ensuite la liste sur cet identifiant.
     async all(@Query() query?: PaginationQueryDTO): Promise<PaginatedResult<Arbitre>> {
       const Arbitres = await this.arbitreService.fetchAll(query);
       return mapPaginated(Arbitres, (Arbitre) => ArbitreFactory.getArbitre(Arbitre));
@@ -59,6 +61,7 @@ import { PaginatedResult, mapPaginated } from '../../../_shared/domain/paginatio
 
   
     @Get('search')
+    @UseGuards(AdminGuard)
     async search(@Query() param: ArbitreAccountDto): Promise<Arbitre> {
       if (param) {
         return ArbitreFactory.getArbitre(await this.arbitreService.search(param));
@@ -66,6 +69,7 @@ import { PaginatedResult, mapPaginated } from '../../../_shared/domain/paginatio
     }
   
     @Get(':id')
+    @UseGuards(AdminGuard)
     // @HasPermission(AccessEnum.CAN_SHOW_USER)
     @ApiOperation({
       summary: 'One Arbitre',
@@ -87,6 +91,7 @@ import { PaginatedResult, mapPaginated } from '../../../_shared/domain/paginatio
      */
   
     @Post()
+    @UseGuards(AdminGuard)
     @UseInterceptors(
       FileInterceptor('avatar', {
         storage: memoryStorage(), // <= stocke en mémoire pour Cloudinary
@@ -104,6 +109,7 @@ import { PaginatedResult, mapPaginated } from '../../../_shared/domain/paginatio
     }
 
     @Patch()
+    @UseGuards(AdminGuard)
     @UseInterceptors(
       FileInterceptor('avatar', {
         storage: memoryStorage(), // <= en mémoire
@@ -123,6 +129,7 @@ import { PaginatedResult, mapPaginated } from '../../../_shared/domain/paginatio
     }
   
     @Patch('state/:id')
+    @UseGuards(AdminGuard)
     // @HasPermission(AccessEnum.CAN_SET_USER_STATE)
     @ApiOperation({ summary: 'Set user account state' })
     @ApiParam({ type: String, name: 'id', description: 'ID of the user' })
@@ -135,6 +142,7 @@ import { PaginatedResult, mapPaginated } from '../../../_shared/domain/paginatio
      * @method DELETE
      */
     @Delete(':id')
+    @UseGuards(AdminGuard)
     // @HasPermission(AccessEnum.CAN_DELETE_USER)
     @ApiOperation({ summary: 'Remove Account' })
     @ApiParam({
