@@ -28,6 +28,10 @@ import { TournoiEntity } from '../../../tournoi/framework/database/schema/tourno
 import { TournoiMemberEntity, TournoiRole } from '../../../tournoi/framework/database/schema/tournoi_member.entity';
 import { AccountEntity } from '../../../account/framework/database/schema/account.entity';
 import { PlatformRole } from '../../../account/domain/account.enum';
+import { HashFactory } from '../../../account/adapter/guard/hash.factory';
+import { CreateOrganizationDto } from '../dto/create-organization.dto';
+
+const DEFAULT_ORGANIZER_PASSWORD = 'Password123!';
 
 @ApiTags('Organizations')
 @Controller('organizations')
@@ -65,11 +69,63 @@ export class OrganizationController {
 
   @Post()
   @UseGuards(AdminGuard)
-  @ApiOperation({ summary: 'Créer une organisation' })
-  async create(@Body() body: { name: string; slug: string; description?: string; logo?: string }) {
-    const repo = this.dataSource.getRepository(OrganizationEntity);
-    const org = repo.create(body);
-    return await repo.save(org);
+  @ApiOperation({
+    summary: 'Créer une organisation',
+    description: 'Crée aussi son compte propriétaire et retourne ses identifiants initiaux.',
+  })
+  async create(@Body() body: CreateOrganizationDto) {
+    const hashedPassword = await HashFactory.hashPwd(
+      DEFAULT_ORGANIZER_PASSWORD,
+    );
+
+    return this.dataSource.transaction(async (manager) => {
+      const accountRepo = manager.getRepository(AccountEntity);
+      const existingAccount = await accountRepo.findOneBy({
+        email: body.email,
+      });
+      if (existingAccount) {
+        throw new ConflictException('Un compte existe déjà avec cet email');
+      }
+
+      const organizationRepo = manager.getRepository(OrganizationEntity);
+      const organization = await organizationRepo.save(
+        organizationRepo.create({
+          name: body.name,
+          slug: body.slug,
+          description: body.description,
+          logo: body.logo,
+        }),
+      );
+      const account = await accountRepo.save(
+        accountRepo.create({
+          firstname: body.name,
+          lastname: 'Organisateur',
+          email: body.email,
+          phone: null,
+          solde: 0,
+          isActivated: true,
+          password: hashedPassword,
+          platformRole: PlatformRole.USER,
+        }),
+      );
+      const memberRepo = manager.getRepository(OrganizationMemberEntity);
+      await memberRepo.save(
+        memberRepo.create({
+          organization,
+          account,
+          role: OrganizationRole.OWNER,
+          isActive: true,
+        }),
+      );
+
+      return {
+        ...organization,
+        credentials: {
+          email: account.email,
+          password: DEFAULT_ORGANIZER_PASSWORD,
+        },
+      };
+    });
   }
 
   @Get(':organizationId/members')
@@ -111,15 +167,15 @@ export class OrganizationController {
   })
   async addMember(
     @Param('organizationId') organizationId: string,
-    @Body() body: { accountId: string; role: OrganizationRole },
+    @Body() body: { accountId?: string; email?: string; role: OrganizationRole },
   ): Promise<OrganizationMemberEntity> {
     const memberRepo = this.dataSource.getRepository(OrganizationMemberEntity);
     const accountRepo = this.dataSource.getRepository(AccountEntity);
     if (
-      !body.accountId ||
+      (!body.accountId && !body.email) ||
       !Object.values(OrganizationRole).includes(body.role)
     ) {
-      throw new BadRequestException('accountId et role valide sont requis');
+      throw new BadRequestException('E-mail du compte et rôle valide requis');
     }
     if (body.role === OrganizationRole.OWNER) {
       throw new BadRequestException(
@@ -129,7 +185,7 @@ export class OrganizationController {
 
     const account = await accountRepo.findOne({
       where: {
-        id: body.accountId,
+        ...(body.email ? { email: body.email.trim().toLowerCase() } : { id: body.accountId }),
         platformRole: PlatformRole.USER,
         isActivated: true,
       },
@@ -139,7 +195,7 @@ export class OrganizationController {
     const existingMembership = await memberRepo.findOne({
       where: {
         organization: { id: organizationId },
-        account: { id: body.accountId },
+        account: { id: account.id },
       },
     });
     if (existingMembership) {
@@ -155,6 +211,82 @@ export class OrganizationController {
       isActive: true,
     });
     return memberRepo.save(member);
+  }
+
+  @Patch(':organizationId/members/:memberId')
+  @UseGuards(OrganizationGuard)
+  @RequireRole({
+    organizationRole: [OrganizationRole.OWNER, OrganizationRole.ADMIN],
+    allowPlatformSuperAdmin: false,
+  })
+  @ApiOperation({ summary: 'Modifier le rôle d’un membre de l’organisation' })
+  async updateMember(
+    @Param('organizationId') organizationId: string,
+    @Param('memberId') memberId: string,
+    @Body() body: { role: OrganizationRole },
+  ) {
+    if (
+      !body.role ||
+      !Object.values(OrganizationRole).includes(body.role) ||
+      body.role === OrganizationRole.OWNER
+    ) {
+      throw new BadRequestException('Un rôle valide autre que propriétaire est requis');
+    }
+
+    const memberRepo = this.dataSource.getRepository(OrganizationMemberEntity);
+    const member = await memberRepo.findOne({
+      where: { id: memberId, organization: { id: organizationId } },
+      relations: { account: true },
+    });
+    if (!member) throw new NotFoundException('Membre introuvable');
+    if (member.role === OrganizationRole.OWNER) {
+      throw new ConflictException('Le rôle propriétaire ne peut pas être modifié');
+    }
+
+    member.role = body.role;
+    const updated = await memberRepo.save(member);
+    return {
+      id: updated.id,
+      role: updated.role,
+      isActive: updated.isActive,
+      createdAt: updated.createdAt,
+      account: {
+        id: updated.account.id,
+        firstname: updated.account.firstname,
+        lastname: updated.account.lastname,
+        email: updated.account.email,
+        phone: updated.account.phone,
+        avatar: updated.account.avatar,
+      },
+    };
+  }
+
+  @Delete(':organizationId/members/:memberId')
+  @UseGuards(OrganizationGuard)
+  @RequireRole({
+    organizationRole: [OrganizationRole.OWNER, OrganizationRole.ADMIN],
+    allowPlatformSuperAdmin: false,
+  })
+  @ApiOperation({ summary: 'Désactiver un membre de l’organisation' })
+  async deactivateMember(
+    @Param('organizationId') organizationId: string,
+    @Param('memberId') memberId: string,
+  ) {
+    const memberRepo = this.dataSource.getRepository(OrganizationMemberEntity);
+    const member = await memberRepo.findOne({
+      where: { id: memberId, organization: { id: organizationId } },
+    });
+    if (!member) throw new NotFoundException('Membre introuvable');
+    if (member.role === OrganizationRole.OWNER) {
+      throw new ConflictException('Le propriétaire ne peut pas être désactivé');
+    }
+    if (!member.isActive) {
+      throw new ConflictException('Ce membre est déjà désactivé');
+    }
+
+    member.isActive = false;
+    await memberRepo.save(member);
+    return { id: member.id, isActive: member.isActive };
   }
 
   @Get(':organizationId/balance')

@@ -7,5 +7,17 @@ export class Player extends ITimestamp {
   age?: number;
   phone?: string;
   avatar?: string;
+  licenceNo?: string;
+  userId?: string;
+  firstName?: string;
+  lastName?: string;
+  birthDate?: string;
+  photoUrl?: string;
+  position?: string;
+  isSuspended?: boolean;
+  mergedInto?: string;
+  needsReview?: boolean;
+  createdByOrganizationId?: string;
+  createdByUserId?: string;
   inscriptions?: TeamPlayer[];
 }

@@ -30,12 +30,17 @@ export class DocTicketOutputDTO {
   position?: TicketPosition;
 
   @ApiProperty({
-    type: String,
+    type: Object,
     name: 'user',
-    description: 'id de user',
+    description: 'Utilisateur ayant payé le ticket',
   })
-  @IsString()
-  user: string;
+  user: { id: string; firstname: string; lastname: string; email?: string; phone: string };
+
+  @ApiProperty({ type: Object, description: 'Tournoi et organisation associés au ticket' })
+  tournoi?: object;
+
+  @ApiProperty({ type: Object, description: 'Organisation du tournoi' })
+  organization?: object;
 
   @ApiProperty({
     type: Number,

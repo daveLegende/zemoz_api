@@ -17,6 +17,7 @@ export abstract class TeamPlayerFactory {
     inscription.statut = data?.statut ?? 'ACTIF';
     inscription.buts = 0;
     inscription.passes = 0;
+    inscription.joinedAt = new Date();
     return inscription;
   }
 
@@ -43,6 +44,8 @@ export abstract class TeamPlayerFactory {
         ? {
             id: inscription.team.id,
             name: inscription.team.name,
+            logo: inscription.team.logoUrl ?? inscription.team.logo,
+            licenceNo: inscription.team.licenceNo,
             coach: inscription.team.coach,
             commune: inscription.team.commune,
             tournoi: inscription.team.tournoi,
@@ -52,6 +55,8 @@ export abstract class TeamPlayerFactory {
           } as Team
         : inscription.team,
       createdAt: inscription.createdAt,
+      joinedAt: inscription.joinedAt,
+      leftAt: inscription.leftAt,
       updatedAt: inscription.updatedAt,
       deletedAt: inscription.deletedAt,
     };

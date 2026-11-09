@@ -13,6 +13,8 @@ import { ITournoiCouponBetService } from '../../app/module';
 import { ITournoiCouponBetRepository, TournoiCouponBet } from '../../domain';
 import { ITournoiCouponRepository } from '../../../tournoiCoupon/domain/data.abstract';
 import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_shared/domain/pagination';
+import { TournoiCouponBetEntity } from '../../../tournoiCouponBet/framework/schema/tournoi_coupon_bet.entity';
+import { FindOptionsWhere } from 'typeorm';
 
 @Injectable()
 export class TournoiCouponBetService implements ITournoiCouponBetService {
@@ -40,6 +42,34 @@ export class TournoiCouponBetService implements ITournoiCouponBetService {
       where,
       relations: { bet: true, tournoiCoupon: true },
     });
+  }
+
+  async fetchByOrganization(
+    organizationId: string,
+    query?: PaginationQuery,
+  ): Promise<PaginatedResult<TournoiCouponBet>> {
+    const where: FindOptionsWhere<TournoiCouponBetEntity> = {
+      tournoiCoupon: { tournoi: { organization: { id: organizationId } } },
+    };
+    if (query?.tournoiId) {
+      where.tournoiCoupon = {
+        tournoi: {
+          id: query.tournoiId,
+          organization: { id: organizationId },
+        },
+      };
+    }
+    return paginateQuery(
+      this.tournoiCouponBetsRepository.tournoiCouponBets,
+      query,
+      {
+        where,
+        relations: {
+          bet: true,
+          tournoiCoupon: { tournoi: { organization: true } },
+        },
+      },
+    );
   }
 
   async fetchOne(id: string): Promise<TournoiCouponBet> {

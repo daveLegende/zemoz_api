@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { IsEnum, IsInt, IsNumber, IsOptional, IsString, IsUUID } from "class-validator";
+import { IsEnum, IsNumber, IsOptional, IsString } from "class-validator";
 import { TransactionType } from "../../domain";
 
 export class DocTransactionOutputDto {
@@ -36,15 +36,16 @@ export class DocTransactionOutputDto {
     @IsString()
     phone: string;
 
-    @ApiProperty({ description: 'Id de l\'admin', type: String })
-    @IsUUID()
-    @IsOptional()
-    @IsString()
-    admin?: string;
+    @ApiProperty({ description: 'Utilisateur destinataire de la transaction', type: Object })
+    user?: { id: string; firstname: string; lastname: string; email?: string; phone: string };
 
-    @ApiProperty({ description: 'Id de l\'user', type: String })
-    @IsUUID()
-    @IsOptional()
-    @IsString()
-    user?: string;
+    @ApiProperty({ description: 'Administrateur ayant effectué la transaction', type: Object })
+    admin?: { id: string; firstname: string; lastname: string; email?: string; phone: string };
+
+    @ApiProperty({ description: 'Utilisateur destinataire de la transaction', type: Object })
+    recipient?: { id: string; firstname: string; lastname: string; email?: string; phone: string };
+
+    @ApiProperty({ description: 'Super administrateur ayant effectué la transaction', type: Object })
+    processedBy?: { id: string; firstname: string; lastname: string; email?: string; phone: string };
+
 }

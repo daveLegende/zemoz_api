@@ -45,4 +45,22 @@ export class TournoiEntity extends ATimestamp implements Tournoi {
 
     @Column({ default: true })
     bettingEnabled?: boolean;
+
+    @Column({ name: 'min_players', type: 'integer', default: 7 })
+    minPlayers: number;
+
+    @Column({ name: 'max_players', type: 'integer', default: 20 })
+    maxPlayers: number;
+
+    @Column({ name: 'allow_transfers', default: true })
+    allowTransfers: boolean;
+
+    @Column({ name: 'transfer_window_start', type: 'timestamp', nullable: true })
+    transferWindowStart?: Date;
+
+    @Column({ name: 'transfer_window_end', type: 'timestamp', nullable: true })
+    transferWindowEnd?: Date;
+
+    @Column({ name: 'registrations_open', default: true })
+    registrationsOpen: boolean;
 }

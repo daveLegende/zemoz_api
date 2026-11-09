@@ -1,7 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
     IsInt,
-    IsPhoneNumber,
     IsString,
 } from 'class-validator';
 
@@ -66,4 +65,10 @@ export class DocTeamOutputDTO {
     
       @ApiProperty({ type: String, format: 'binary', name: 'logo', required: false })
       logo: string;
+
+      @ApiProperty({ type: String, name: 'licenceNo', required: false })
+      licenceNo?: string;
+
+      @ApiProperty({ type: String, name: 'city', required: false })
+      city?: string;
 }

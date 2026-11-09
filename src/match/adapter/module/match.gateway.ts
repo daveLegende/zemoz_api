@@ -231,21 +231,38 @@
 // }
 
 
-import { WebSocketGateway, SubscribeMessage, MessageBody, WebSocketServer } from '@nestjs/websockets';
-import { Server } from 'socket.io';
+import {
+  ConnectedSocket,
+  MessageBody,
+  SubscribeMessage,
+  WebSocketGateway,
+  WebSocketServer,
+  WsException,
+} from '@nestjs/websockets';
+import { UsePipes, ValidationPipe } from '@nestjs/common';
+import { Server, Socket } from 'socket.io';
 import { UpdateHalfTimeDto, UpdateMatchScoreEventDto, UpdateStateDto } from '../dto';
 import { IMatchService } from '../../../match/app/module';
+import { DataSource, In } from 'typeorm';
+import { MatchEntity } from '../../../match/framework/database/schema/match.entity';
+import { TournoiEntity } from '../../../tournoi/framework/database/schema/tournoi.entity';
+import { isUUID } from 'class-validator';
 
 @WebSocketGateway({
   transports: ['websocket'],
   cors: {
-    origin: [
-      'http://localhost:8080',
-      'https://www.petitpoto.pro',
-    ],
+    origin: ['http://localhost:8080', 'https://www.petitpoto.pro'],
     credentials: true,
   },
 })
+@UsePipes(
+  new ValidationPipe({
+    transform: true,
+    whitelist: true,
+    forbidNonWhitelisted: true,
+    exceptionFactory: (errors) => new WsException(errors),
+  }),
+)
 export class MatchGateway {
 
   @WebSocketServer()
@@ -253,23 +270,189 @@ export class MatchGateway {
 
   constructor(
     private readonly matchService: IMatchService,
+    private readonly dataSource: DataSource,
   ) {}
+
+  static matchRoom(matchId: string): string {
+    return `match:${matchId}`;
+  }
+
+  static tournamentRoom(tournoiId: string): string {
+    return `tournoi:${tournoiId}`;
+  }
+
+  async emitMatchEvent(
+    event: string,
+    matchId: string | undefined,
+    payload: unknown,
+    tournoiId?: string,
+  ): Promise<void> {
+    if (!this.server || !matchId) return;
+
+    const resolvedTournoiId =
+      tournoiId ??
+      (
+        await this.dataSource.getRepository(MatchEntity).findOne({
+          where: { id: matchId },
+          relations: { tournoi: true },
+        })
+      )?.tournoi?.id;
+
+    const emitter = this.server.to(MatchGateway.matchRoom(matchId));
+    if (resolvedTournoiId) {
+      emitter.to(MatchGateway.tournamentRoom(resolvedTournoiId)).emit(event, payload);
+      return;
+    }
+    emitter.emit(event, payload);
+  }
+
+  @SubscribeMessage('subscribeMatch')
+  async subscribeMatch(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { matchId?: string; matchIds?: string[] },
+  ): Promise<void> {
+    await this.joinMatches(client, payload?.matchIds ?? (payload?.matchId ? [payload.matchId] : []));
+  }
+
+  @SubscribeMessage('unsubscribeMatch')
+  async unsubscribeMatch(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { matchId?: string; matchIds?: string[] },
+  ): Promise<void> {
+    const requestedIds =
+      payload?.matchIds ?? (payload?.matchId ? [payload.matchId] : []);
+    if (
+      !Array.isArray(requestedIds) ||
+      requestedIds.some((id) => typeof id !== 'string')
+    ) {
+      client.emit('subscriptionError', {
+        message: 'Un ou plusieurs matchId sont invalides',
+      });
+      return;
+    }
+
+    const matchIds = [...new Set(requestedIds)];
+    if (!matchIds.length || matchIds.length > 100) {
+      client.emit('subscriptionError', { message: 'matchId ou matchIds requis' });
+      return;
+    }
+    if (matchIds.some((id) => !isUUID(id))) {
+      client.emit('subscriptionError', {
+        message: 'Un ou plusieurs matchId sont invalides',
+      });
+      return;
+    }
+    await Promise.all(
+      matchIds.map((id) => client.leave(MatchGateway.matchRoom(id))),
+    );
+    client.emit('matchUnsubscribed', { matchIds });
+  }
+
+  @SubscribeMessage('subscribeTournament')
+  async subscribeTournament(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { tournoiId?: string; tournoiIds?: string[] },
+  ): Promise<void> {
+    const tournoiIds = [...new Set(
+      payload?.tournoiIds ?? (payload?.tournoiId ? [payload.tournoiId] : []),
+    )];
+    if (!tournoiIds.length || tournoiIds.length > 100) {
+      client.emit('subscriptionError', { message: 'tournoiId ou tournoiIds requis' });
+      return;
+    }
+    if (tournoiIds.some((id) => !isUUID(id))) {
+      client.emit('subscriptionError', { message: 'Un ou plusieurs tournoiId sont invalides' });
+      return;
+    }
+
+    const tournaments = await this.dataSource.getRepository(TournoiEntity).find({
+      where: { id: In(tournoiIds) },
+      select: { id: true },
+    });
+    const existingIds = new Set(tournaments.map(({ id }) => id));
+    const missingIds = tournoiIds.filter((id) => !existingIds.has(id));
+    if (missingIds.length) {
+      client.emit('subscriptionError', {
+        message: 'Tournoi introuvable',
+        tournoiIds: missingIds,
+      });
+      return;
+    }
+
+    await Promise.all(
+      tournoiIds.map((id) => client.join(MatchGateway.tournamentRoom(id))),
+    );
+    client.emit('tournamentSubscribed', { tournoiIds });
+  }
+
+  @SubscribeMessage('unsubscribeTournament')
+  async unsubscribeTournament(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { tournoiId?: string; tournoiIds?: string[] },
+  ): Promise<void> {
+    const tournoiIds = [...new Set(
+      payload?.tournoiIds ?? (payload?.tournoiId ? [payload.tournoiId] : []),
+    )];
+    if (!tournoiIds.length || tournoiIds.length > 100) {
+      client.emit('subscriptionError', { message: 'tournoiId ou tournoiIds requis' });
+      return;
+    }
+    if (tournoiIds.some((id) => !isUUID(id))) {
+      client.emit('subscriptionError', { message: 'Un ou plusieurs tournoiId sont invalides' });
+      return;
+    }
+    await Promise.all(
+      tournoiIds.map((id) => client.leave(MatchGateway.tournamentRoom(id))),
+    );
+    client.emit('tournamentUnsubscribed', { tournoiIds });
+  }
+
+  private async joinMatches(client: Socket, matchIds: string[]): Promise<void> {
+    const uniqueIds = [...new Set(matchIds)];
+    if (!uniqueIds.length || uniqueIds.length > 100) {
+      client.emit('subscriptionError', { message: 'matchId ou matchIds requis' });
+      return;
+    }
+    if (uniqueIds.some((id) => !isUUID(id))) {
+      client.emit('subscriptionError', { message: 'Un ou plusieurs matchId sont invalides' });
+      return;
+    }
+
+    const matches = await this.dataSource.getRepository(MatchEntity).find({
+      where: { id: In(uniqueIds) },
+      relations: { tournoi: true },
+    });
+    const existingIds = new Set(matches.map(({ id }) => id));
+    const missingIds = uniqueIds.filter((id) => !existingIds.has(id));
+    if (missingIds.length) {
+      client.emit('subscriptionError', {
+        message: 'Match introuvable',
+        matchIds: missingIds,
+      });
+      return;
+    }
+
+    await Promise.all(
+      uniqueIds.map((id) => client.join(MatchGateway.matchRoom(id))),
+    );
+    client.emit('matchSubscribed', {
+      matchIds: uniqueIds,
+      tournoiIds: [...new Set(matches.map(({ tournoi }) => tournoi?.id).filter(Boolean))],
+    });
+  }
 
   @SubscribeMessage('updateScore')
   async handleScoreUpdate(@MessageBody() dto: UpdateMatchScoreEventDto) {
-    const updatedMatch = await this.matchService.updateScore(dto);
-    this.server.emit('scoreUpdated', updatedMatch);
+    await this.matchService.updateScore(dto);
   }
 
   @SubscribeMessage('updateState')
   async handleStateUpdate(@MessageBody() dto: UpdateStateDto) {
-    const updatedMatch = await this.matchService.updateState(dto);
-    this.server.emit('stateUpdated', updatedMatch);
+    await this.matchService.updateState(dto);
   }
 
   @SubscribeMessage('updateHalfTimeState')
   async handleHalfTimeStateUpdate(@MessageBody() dto: UpdateHalfTimeDto) {
-    const updatedMatch = await this.matchService.updateHalfTimeState(dto.id, dto.halfPauseState);
-    this.server.emit('halfTimeStateUpdated', updatedMatch);
+    await this.matchService.updateHalfTimeState(dto.id, dto.halfPauseState);
   }
 }

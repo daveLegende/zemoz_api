@@ -6,6 +6,7 @@ import { IPlayerService } from '../../app/module';
 import { IPlayerRepository, ITeamPlayerRepository, Player, TeamPlayer } from '../../domain';
 import { ITeamRepository } from '../../../team/domain';
 import { DataSource } from 'typeorm';
+import { LicenceService } from '../../../competition/licence.service';
 
 // ---------------------------------------------------------------------------
 // Helpers : builders de faux objets métier
@@ -82,6 +83,7 @@ const mockTeamRepo = () => ({
 
 const mockDataSource = () => ({
   transaction: jest.fn(),
+  query: jest.fn(),
 });
 
 // ---------------------------------------------------------------------------
@@ -103,6 +105,10 @@ describe('PlayerService', () => {
         { provide: ITeamPlayerRepository, useFactory: mockTeamPlayerRepo },
         { provide: ITeamRepository, useFactory: mockTeamRepo },
         { provide: DataSource, useFactory: mockDataSource },
+        {
+          provide: LicenceService,
+          useValue: { next: jest.fn().mockResolvedValue('PP-1000009') },
+        },
       ],
     }).compile();
 
@@ -111,6 +117,92 @@ describe('PlayerService', () => {
     teamPlayerRepo = module.get(ITeamPlayerRepository);
     teamRepo = module.get(ITeamRepository);
     dataSource = module.get(DataSource);
+  });
+
+  describe('fetchTournamentStats', () => {
+    it('aggregates goals and assists per player across tournament teams', async () => {
+      const player = makePlayer({
+        id: 'player-1',
+        firstName: 'Kofi',
+        lastName: 'Mensah',
+        licenceNo: 'PP-1000009',
+      });
+      dataSource.query.mockResolvedValue([
+        {
+          registration_id: 'roster-1',
+          jersey_number: 10,
+          roster_joined_at: new Date('2026-01-01'),
+          buts: 2,
+          passes: 1,
+          player_id: player.id,
+          player_name: player.name,
+          player_licence_no: player.licenceNo,
+          first_name: player.firstName,
+          last_name: player.lastName,
+          team_id: 'team-1',
+          team_name: 'FC Lomé',
+        },
+        {
+          registration_id: 'roster-2',
+          jersey_number: 11,
+          roster_joined_at: new Date('2026-01-02'),
+          buts: 3,
+          passes: 2,
+          player_id: player.id,
+          player_name: player.name,
+          player_licence_no: player.licenceNo,
+          first_name: player.firstName,
+          last_name: player.lastName,
+          team_id: 'team-2',
+          team_name: 'Étoile FC',
+        },
+        {
+          registration_id: 'roster-3',
+          buts: 1,
+          passes: 4,
+          player_id: 'player-2',
+          player_name: 'Ama Doe',
+          team_id: 'team-1',
+          team_name: 'FC Lomé',
+        },
+      ]);
+
+      await expect(service.fetchTournamentStats('tournament-1')).resolves.toEqual([
+        {
+          player: {
+            id: 'player-1',
+            name: 'Kofi Mensah',
+            firstName: 'Kofi',
+            lastName: 'Mensah',
+            licenceNo: 'PP-1000009',
+            photoUrl: undefined,
+          },
+          totalButs: 5,
+          totalPasses: 3,
+          teams: [
+            { id: 'team-1', name: 'FC Lomé' },
+            { id: 'team-2', name: 'Étoile FC' },
+          ],
+        },
+        {
+          player: {
+            id: 'player-2',
+            name: 'Ama Doe',
+            firstName: undefined,
+            lastName: undefined,
+            licenceNo: undefined,
+            photoUrl: undefined,
+          },
+          totalButs: 1,
+          totalPasses: 4,
+          teams: [{ id: 'team-1', name: 'FC Lomé' }],
+        },
+      ]);
+      expect(dataSource.query).toHaveBeenCalledWith(
+        expect.stringContaining('FROM tournament_rosters tr'),
+        ['tournament-1'],
+      );
+    });
   });
 
   afterEach(() => {
@@ -179,6 +271,7 @@ describe('PlayerService', () => {
             .fn()
             .mockResolvedValueOnce(createdPlayer)    // PlayerEntity save
             .mockResolvedValueOnce(makeTeamPlayer()), // TeamPlayerEntity save
+          query: jest.fn().mockResolvedValue([]),
           findOne: jest.fn().mockResolvedValue(createdPlayerWithInscriptions),
         }),
       );
@@ -204,6 +297,7 @@ describe('PlayerService', () => {
       dataSource.transaction.mockImplementation(async (cb: any) =>
         cb({
           save: jest.fn().mockResolvedValue(makeTeamPlayer()),
+          query: jest.fn().mockResolvedValue([]),
           findOne: jest.fn().mockResolvedValue(playerWithInscription),
         }),
       );
@@ -330,15 +424,33 @@ describe('PlayerService', () => {
   // =========================================================================
   describe('fetchByTournoi', () => {
     it('devrait retourner les inscriptions d\'un tournoi donné', async () => {
-      const inscriptions = [makeTeamPlayer(), makeTeamPlayer({ id: 'tp-2' })];
-      teamPlayerRepo.inscriptions.find.mockResolvedValue(inscriptions);
+      dataSource.query.mockResolvedValue([
+        {
+          registration_id: 'roster-1',
+          jersey_number: 10,
+          roster_joined_at: new Date('2026-01-01'),
+          player_id: 'player-1',
+          player_name: 'Kofi Mensah',
+          team_id: 'team-1',
+          team_name: 'FC Lomé',
+        },
+      ]);
 
       const result = await service.fetchByTournoi('tournoi-uuid-1');
-      expect(result).toHaveLength(2);
-      expect(teamPlayerRepo.inscriptions.find).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { team: { tournoi: { id: 'tournoi-uuid-1' } } },
-        }),
+      expect(result).toHaveLength(1);
+      expect(result[0]).toMatchObject({
+        id: 'roster-1',
+        numeroMaillot: 10,
+        joinedAt: new Date('2026-01-01'),
+        player: { id: 'player-1', name: 'Kofi Mensah' },
+        team: { id: 'team-1', name: 'FC Lomé' },
+      });
+      const [query] = dataSource.query.mock.calls[0];
+      expect(query).toContain("tt.status = 'approved'");
+      expect(query).not.toContain('tr.created_at');
+      expect(dataSource.query).toHaveBeenCalledWith(
+        expect.any(String),
+        ['tournoi-uuid-1'],
       );
     });
   });

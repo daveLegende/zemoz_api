@@ -10,6 +10,7 @@ import { AdminAuthApiModule } from '../../../account/framework/API';
 import { AdminRepositoryModule } from '../../../account/framework/database/admin.repository.module';
 import { MatchRepositoryModule } from '../../../match/framework/database/match.repository.module';
 import { ITournoiCouponBetService } from '../../../tournoiCouponBet/app/module';
+import { OrganizationModule } from '../../../organization/adapter/module/organization.module';
 
 
 @Module({
@@ -22,6 +23,7 @@ import { ITournoiCouponBetService } from '../../../tournoiCouponBet/app/module';
     AuthApiModule,
     AdminRepositoryModule,
     AdminAuthApiModule,
+    OrganizationModule,
   ],
   controllers: [TournoiCouponBetController],
   providers: [{ provide: ITournoiCouponBetService, useClass: TournoiCouponBetService }],

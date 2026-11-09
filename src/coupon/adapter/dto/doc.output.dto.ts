@@ -14,11 +14,17 @@ export class DocCouponOutputDto {
 
 
     @ApiProperty({
-        type: String,
-        name: 'user id',
+        type: Object,
+        name: 'user',
+        description: 'Utilisateur ayant placé le coupon',
     })
-    @IsString()
-    user: string;
+    user: { id: string; firstname: string; lastname: string; email?: string; phone: string };
+
+    @ApiProperty({ type: Object, description: 'Tournoi associé au coupon' })
+    tournoi?: object;
+
+    @ApiProperty({ type: Object, description: 'Organisation du tournoi' })
+    organization?: object;
 
     @ApiProperty({
         type: Array,

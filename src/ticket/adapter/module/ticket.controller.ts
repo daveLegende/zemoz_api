@@ -28,6 +28,7 @@ import { TicketAccoutDTO, UpdateTicketDTO } from '../dto';
 import { DocTicketOutputDTO } from '../dto/doc.ticket.dto';
 import { AccountGuard } from '../../../account/adapter/guard/account.guard';
 import { PaginatedResult, mapPaginated } from '../../../_shared/domain/pagination';
+import { PlatformRole } from '../../../account/domain/account.enum';
 
 @ApiTags('tickets management')
 @ApiBearerAuth()
@@ -43,14 +44,20 @@ export class TicketController implements ITicketController {
     description: 'Fetch all Tickets in the DB',
   })
   async all(@Query() query?: TournoiScopedQueryDTO, @Req() req?: any): Promise<PaginatedResult<Ticket>> {
-    const Tickets = await this.ticketService.fetchAll(query, req.account.id);
+    const accountId = req.account.platformRole === PlatformRole.SUPER_ADMIN
+      ? undefined
+      : req.account.id;
+    const Tickets = await this.ticketService.fetchAll(query, accountId);
     return mapPaginated(Tickets, (Ticket) => TicketFactory.getTicket(Ticket));
   }
 
   @Get('search')
   async search(@Query() param: Ticket, @Req() req?: any): Promise<Ticket> {
     if (param) {
-      return TicketFactory.getTicket(await this.ticketService.search(param, req.account.id));
+      const accountId = req.account.platformRole === PlatformRole.SUPER_ADMIN
+        ? undefined
+        : req.account.id;
+      return TicketFactory.getTicket(await this.ticketService.search(param, accountId));
     }
   }
 
@@ -66,7 +73,10 @@ export class TicketController implements ITicketController {
   })
   @ApiResponse({ type: DocTicketOutputDTO })
   async show(@Param() { id }: IDParamDTO, @Req() req?: any): Promise<Ticket> {
-    return TicketFactory.getTicket(await this.ticketService.fetchOne(id, req.account.id));
+    const accountId = req.account.platformRole === PlatformRole.SUPER_ADMIN
+      ? undefined
+      : req.account.id;
+    return TicketFactory.getTicket(await this.ticketService.fetchOne(id, accountId));
   }
 
   @Post()

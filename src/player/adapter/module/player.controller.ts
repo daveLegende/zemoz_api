@@ -10,6 +10,7 @@ import {
     UseGuards,
     UseInterceptors,
     UploadedFile,
+    Req,
   } from '@nestjs/common';
   import {
     ApiTags,
@@ -39,12 +40,20 @@ import { DocPlayerOutputDTO } from '../dto/doc.player.dto';
 import { AdminGuard } from '../../../account/adapter/guard/auth.guard';
 import { AccountGuard } from '../../../account/adapter/guard/account.guard';
 import { TournoiGuard } from '../../../tournoi/adapter/guard/tournoi.guard';
+import { Throttle } from '@nestjs/throttler';
+import { CompetitionService } from '../../../competition/competition.service';
+import { RequireRole, Roles } from '../../../account/adapter/guard/require-role.decorator';
+import { PlatformRole } from '../../../account/domain/account.enum';
+import { TournoiRole } from '../../../tournoi/domain';
   
   @ApiTags('players management')
   @ApiBearerAuth()
   @Controller('players')
   export class PlayerController implements IPlayerController {
-    constructor(private readonly playerService: IPlayerService) {}
+    constructor(
+      private readonly playerService: IPlayerService,
+      private readonly competitionService: CompetitionService,
+    ) {}
   
     @Get()
     @ApiConsumes('multipart/form-data', 'application/json')
@@ -78,6 +87,24 @@ import { TournoiGuard } from '../../../tournoi/adapter/guard/tournoi.guard';
       const inscriptions = await this.playerService.fetchByTournoi(tournoiId);
       return inscriptions?.map((inscription) => TeamPlayerFactory.getTeamPlayer(inscription));
     }
+
+    @Get('tournoi/:tournoiId/stats')
+    @UseGuards(AccountGuard, TournoiGuard)
+    @RequireRole({ tournoiRole: TournoiRole.ADMIN })
+    @ApiOperation({
+      summary: 'Statistiques des joueurs d’un tournoi',
+      description: 'Classe les joueurs du tournoi par nombre total de buts puis de passes.',
+    })
+    @ApiParam({ type: String, name: 'tournoiId' })
+    async tournamentStats(@Param('tournoiId') tournoiId: string) {
+      return this.playerService.fetchTournamentStats(tournoiId);
+    }
+
+    @Get('lookup')
+    @Throttle({ default: { limit: 5, ttl: 60_000 } })
+    lookupLicence(@Query('licence') licenceNo: string) {
+      return this.competitionService.lookupPlayer(licenceNo);
+    }
   
     @Get(':id')
     @ApiOperation({
@@ -110,7 +137,8 @@ import { TournoiGuard } from '../../../tournoi/adapter/guard/tournoi.guard';
      * @method POST
      */
     @ApiBearerAuth()
-    @UseGuards(AdminGuard)
+    @UseGuards(AccountGuard)
+    @Roles(PlatformRole.SUPER_ADMIN)
     @Post()
     @UseInterceptors(
       FileInterceptor('avatar', {
@@ -154,7 +182,8 @@ import { TournoiGuard } from '../../../tournoi/adapter/guard/tournoi.guard';
      */
     
     @ApiBearerAuth()
-    @UseGuards(AdminGuard)
+    @UseGuards(AccountGuard)
+    @Roles(PlatformRole.SUPER_ADMIN)
     @Patch()
     @UseInterceptors(
       FileInterceptor('avatar', {
@@ -187,11 +216,20 @@ import { TournoiGuard } from '../../../tournoi/adapter/guard/tournoi.guard';
     }
   
     @Patch('state/:id')
+    @UseGuards(AccountGuard)
+    @Roles(PlatformRole.SUPER_ADMIN)
     @ApiOperation({ summary: 'Set user account state' })
     @ApiParam({ type: String, name: 'id', description: 'ID of the user' })
     @ApiResponse({ type: Boolean })
-    async setState(@Param() { id }: IDParamDTO): Promise<boolean> {
-      return await this.playerService.setState(id);
+    async setState(
+      @Param() { id }: IDParamDTO,
+      @Req() request: any,
+    ): Promise<boolean> {
+      await this.competitionService.togglePlayerSuspension(
+        id,
+        request.account,
+      );
+      return true;
     }
   
     /**
@@ -212,7 +250,8 @@ import { TournoiGuard } from '../../../tournoi/adapter/guard/tournoi.guard';
     }
 
     @ApiBearerAuth()
-    @UseGuards(AdminGuard)
+    @UseGuards(AccountGuard)
+    @Roles(PlatformRole.SUPER_ADMIN)
     @Delete(':id')
     @ApiOperation({ summary: 'Remove Account' })
     @ApiParam({

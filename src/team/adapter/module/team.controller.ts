@@ -10,6 +10,7 @@ import {
     UseGuards,
     UseInterceptors,
     UploadedFile,
+    Req,
   } from '@nestjs/common';
   import {
     ApiTags,
@@ -32,13 +33,19 @@ import { TeamFactory } from '../team.factory';
 import { ITeamController, ITeamService } from '../../app/module';
 import { TeamAccoutDTO } from '../dto';
 import { DocTeamOutputDTO } from '../dto/doc.team.dto';
-import { AdminGuard } from '../../../account/adapter/guard/auth.guard';
+import { AccountGuard } from '../../../account/adapter/guard/account.guard';
+import { Roles } from '../../../account/adapter/guard/require-role.decorator';
+import { PlatformRole } from '../../../account/domain/account.enum';
 import { PaginatedResult, mapPaginated } from '../../../_shared/domain/pagination';
+import { CompetitionService } from '../../../competition/competition.service';
   
 @ApiTags('teams management')
 @Controller('teams')
 export class TeamController implements ITeamController {
-  constructor(private readonly teamService: ITeamService) {}
+  constructor(
+    private readonly teamService: ITeamService,
+    private readonly competitionService: CompetitionService,
+  ) {}
 
   @Get()
   // @HasPermission(AccessEnum.CAN_SHOW_USER_LIST)
@@ -96,7 +103,8 @@ export class TeamController implements ITeamController {
    * @method POST
    */
   @ApiBearerAuth()
-  @UseGuards(AdminGuard)
+  @UseGuards(AccountGuard)
+  @Roles(PlatformRole.SUPER_ADMIN)
   @Post()
   // @HasPermission(AccessEnum.CAN_CREATE_USER)
   @UseInterceptors(
@@ -123,7 +131,8 @@ export class TeamController implements ITeamController {
    * @method PATCH
    */
   @ApiBearerAuth()
-  @UseGuards(AdminGuard)
+  @UseGuards(AccountGuard)
+  @Roles(PlatformRole.SUPER_ADMIN)
   @Patch()
   // @HasPermission(AccessEnum.CAN_UPDATE_USER)
   @UseInterceptors(
@@ -144,22 +153,30 @@ export class TeamController implements ITeamController {
   }
 
   @Patch('state/:id')
+  @UseGuards(AccountGuard)
+  @Roles(PlatformRole.SUPER_ADMIN)
   // @HasPermission(AccessEnum.CAN_SET_USER_STATE)
   @ApiOperation({ summary: 'Set user account state' })
   @ApiParam({ type: String, name: 'id', description: 'ID of the user' })
   @ApiResponse({ type: Boolean })
   async setState(
     @Param() { id }: IDParamDTO,
+    @Req() request: any,
     @Query('tournoiId') tournoiId?: string,
   ): Promise<boolean> {
-    return await this.teamService.setState(id, tournoiId);
+    void tournoiId;
+    return await this.competitionService.toggleTeamSuspension(
+      id,
+      request.account,
+    );
   }
 
   /**
    * @method DELETE
    */
   @ApiBearerAuth()
-  @UseGuards(AdminGuard)
+  @UseGuards(AccountGuard)
+  @Roles(PlatformRole.SUPER_ADMIN)
   @Delete(':id')
   // @HasPermission(AccessEnum.CAN_DELETE_USER)
   @ApiOperation({ summary: 'Remove Account' })

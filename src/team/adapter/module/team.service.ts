@@ -16,6 +16,11 @@ import { TeamPlayerFactory } from '../../../player/adapter/team-player.factory';
 import { IFileStorage } from '../../../shared/domain/file-storage.interface';
 import { Express } from 'express';
 import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_shared/domain/pagination';
+import { DataSource, In } from 'typeorm';
+import { TeamEntity } from '../../framework/database/schema/team.entity';
+import { PlayerEntity } from '../../../player/framework/database/schema/player.entity';
+import { TeamPlayerEntity } from '../../../player/framework/database/schema/team-player.entity';
+import { LicenceService } from '../../../competition/licence.service';
 
 
   @Injectable()
@@ -26,11 +31,26 @@ import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_share
       private playerRepository: IPlayerRepository,
       private teamPlayerRepository: ITeamPlayerRepository,
       @Inject('IFileStorage') private cloudinaryService: IFileStorage,
+      private readonly dataSource: DataSource,
+      private readonly licenceService: LicenceService,
     ) {}
   
     async fetchAll(query?: PaginationQuery, tournoiId?: string): Promise<PaginatedResult<Team>> {
       try {
-        const where = tournoiId ? { tournoi: { id: tournoiId } } : {};
+        let where: Record<string, unknown> | Record<string, unknown>[] = {};
+        if (tournoiId) {
+          const tournamentTeamRows: Array<{ team_id: string }> = await this.dataSource.query(
+            `SELECT team_id
+             FROM tournament_teams
+             WHERE tournament_id = $1 AND status = 'approved'`,
+            [tournoiId],
+          );
+          const tournamentTeamIds = tournamentTeamRows.map(({ team_id }) => team_id);
+          where = [
+            { tournoi: { id: tournoiId } },
+            ...(tournamentTeamIds.length ? [{ id: In(tournamentTeamIds) }] : []),
+          ];
+        }
         return await paginateQuery(this.teamRepository.teams, query, {
           where,
           relations: { inscriptions: { player: true }, poule: true },
@@ -72,49 +92,84 @@ import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_share
           logoUrl = await this.cloudinaryService.upload(file, 'teams');
         }
 
-        const findWhere: any = { name: data.name };
-        if (tournoiId) findWhere.tournoi = { id: tournoiId };
-        const existed = await this.teamRepository.teams.findOneBy(findWhere);
-        if (existed) throw new ConflictException('Team already exist');
+        return await this.dataSource.transaction(async (manager) => {
+          const where: any = { name: data.name };
+          if (tournoiId) where.tournoi = { id: tournoiId };
+          const existed = await manager.findOne(TeamEntity, { where });
+          if (existed) throw new ConflictException('Team already exist');
 
-        const team = await this.teamRepository.teams.create(await TeamFactory.create({...data, logo: logoUrl}));
-        if (tournoiId) {
-          team.tournoi = { id: tournoiId } as any;
-          await this.teamRepository.teams.update(team);
-        }
+          const licenceNo = await this.licenceService.next(manager, 'team');
+          const teamData = await TeamFactory.create({
+            ...data,
+            logo: logoUrl ?? data.logo,
+          });
+          const team = await manager.save(TeamEntity, {
+            ...teamData,
+            licenceNo,
+            nameNormalized: this.normalize(data.name),
+            city: data.commune ?? null,
+            cityNormalized: this.normalize(data.commune ?? ''),
+            logoUrl: logoUrl ?? data.logo ?? null,
+            isActive: true,
+            tournoi: tournoiId ? { id: tournoiId } : null,
+          });
 
-        if (data.joueurs && data.joueurs.length > 0) {
-          for (let joueur of data.joueurs) {
+          for (const joueur of data.joueurs ?? []) {
             const playerDTO = new PlayerAccoutDTO();
             Object.assign(playerDTO, joueur);
             playerDTO.team = team.id;
 
-            let player = playerDTO.phone
-              ? await this.playerRepository.players.findOne({
-                  where: { name: playerDTO.name, phone: playerDTO.phone },
-                })
-              : await this.playerRepository.players.findOne({
-                  where: { name: playerDTO.name },
-                });
-
+            const playerWhere: any = { name: playerDTO.name };
+            if (playerDTO.phone) playerWhere.phone = playerDTO.phone;
+            let player = await manager.findOne(PlayerEntity, {
+              where: playerWhere,
+            });
             if (!player) {
-              player = await this.playerRepository.players.create(
-                await PlayerFactory.create(playerDTO),
+              const playerData = await PlayerFactory.create(playerDTO);
+              const [firstName, ...lastNameParts] = playerDTO.name
+                .trim()
+                .split(/\s+/);
+              const suspects = await manager.query(
+                `SELECT id FROM players
+                 WHERE merged_into IS NULL AND (
+                   lower(unaccent(coalesce(first_name, name))) =
+                     lower(unaccent($1))
+                   OR (phone IS NOT NULL AND phone = $2)
+                   OR similarity(lower(unaccent(coalesce(first_name, '') || ' ' ||
+                                                  coalesce(last_name, ''))),
+                                 lower(unaccent($1))) > 0.5
+                 ) LIMIT 1`,
+                [playerDTO.name, playerDTO.phone ?? null],
               );
+              player = await manager.save(PlayerEntity, {
+                ...playerData,
+                licenceNo: await this.licenceService.next(manager, 'player'),
+                firstName,
+                lastName: lastNameParts.join(' ') || null,
+                photoUrl: playerData.avatar ?? null,
+                needsReview: suspects.length > 0,
+              });
             }
 
-            const already = await this.teamPlayerRepository.inscriptions.findOne({
+            const already = await manager.findOne(TeamPlayerEntity, {
               where: { player: { id: player.id }, team: { id: team.id } },
             });
             if (!already) {
-              await this.teamPlayerRepository.inscriptions.create(
+              await manager.save(
+                TeamPlayerEntity,
                 TeamPlayerFactory.create(player, team, playerDTO),
               );
+            } else if (already.leftAt) {
+              already.leftAt = null;
+              already.joinedAt = new Date();
+              await manager.save(TeamPlayerEntity, already);
             }
           }
-        }
-
-        return team;
+          return manager.findOne(TeamEntity, {
+            where: { id: team.id },
+            relations: { inscriptions: { player: true }, poule: true },
+          });
+        });
       } catch (error) {
         this.logger.error(error.message, 'ERROR::TeamService.add');
         throw error;
@@ -136,7 +191,14 @@ import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_share
           logoUrl = await this.cloudinaryService.upload(file, 'teams');
         }
 
-        return await this.teamRepository.teams.update(TeamFactory.update(team, { ...data, logo: logoUrl }));
+        const updated = TeamFactory.update(team, { ...data, logo: logoUrl });
+        if (data.name !== undefined) updated.nameNormalized = this.normalize(data.name);
+        if (data.commune !== undefined) {
+          updated.city = data.commune;
+          updated.cityNormalized = this.normalize(data.commune ?? '');
+        }
+        if (logoUrl !== undefined) updated.logoUrl = logoUrl;
+        return await this.teamRepository.teams.update(updated);
       } catch (error) {
         this.logger.error(error.message, 'ERROR::TeamService.editTeam');
         throw error;
@@ -144,7 +206,13 @@ import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_share
     }
   
     async setState(id: string, tournoiId?: string): Promise<boolean> {
-      return false;
+      const where: any = { id };
+      if (tournoiId) where.tournoi = { id: tournoiId };
+      const team = await this.teamRepository.teams.findOne({ where });
+      if (!team) throw new NotFoundException('Équipe introuvable');
+      team.isActive = !team.isActive;
+      await this.teamRepository.teams.update(team);
+      return true;
     }
   
     async remove(id: string, tournoiId?: string): Promise<boolean> {
@@ -164,5 +232,14 @@ import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_share
         this.logger.error(error.message, 'ERROR::TeamService.remove');
         return false;
       }
+    }
+
+    private normalize(value: string): string {
+      return value
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLocaleLowerCase()
+        .trim()
+        .replace(/\s+/g, ' ');
     }
   }

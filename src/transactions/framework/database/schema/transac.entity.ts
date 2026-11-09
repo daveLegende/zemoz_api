@@ -28,4 +28,8 @@ export class TransactionEntity extends ATimestamp implements Transaction {
     @ManyToOne(() => AccountEntity, (account) => account.transactions, { nullable: true })
     @JoinColumn({ name: 'account_id' })
     account?: AccountEntity;
+
+    @ManyToOne(() => AccountEntity, { nullable: true, onDelete: 'SET NULL' })
+    @JoinColumn({ name: 'processed_by_id' })
+    processedBy?: AccountEntity;
 }

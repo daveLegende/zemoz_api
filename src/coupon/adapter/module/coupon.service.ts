@@ -49,6 +49,7 @@ export class CouponService {
       where,
       relations: {
         account: true,
+        tournoi: { organization: true },
         couponBets: {
           bet: { match: { home: { inscriptions: { player: true } }, away: { inscriptions: { player: true } } } },
         },
@@ -83,6 +84,7 @@ export class CouponService {
       where: { id, ...(accountId && { account: { id: accountId } }) },
       relations: {
         account: true,
+        tournoi: { organization: true },
         couponBets: { bet: { match: true } },
       },
     });
@@ -94,6 +96,11 @@ export class CouponService {
   async search(data: Partial<Coupon>, accountId?: string): Promise<Coupon> {
     return await this.couponsRepository.coupons.findOne({
       where: { ...data, ...(accountId && { account: { id: accountId } }) },
+      relations: {
+        account: true,
+        tournoi: { organization: true },
+        couponBets: { bet: { match: true } },
+      },
     });
   }
 
@@ -211,7 +218,7 @@ export class CouponService {
       // Création du coupon
       const couponData = await CouponFactory.create({ ...data, totalOdds, gains }, lockedUser as any);
       if (detectedTournoiId) {
-        (couponData as any).tournoi = { id: detectedTournoiId };
+        (couponData as any).tournoi = tournoi;
       }
       const couponEntity = await manager.save(CouponEntity, couponData as any);
 
@@ -252,6 +259,7 @@ export class CouponService {
       where,
       relations: {
         account: true,
+        tournoi: { organization: true },
         couponBets: {
           bet: { match: true },
         },

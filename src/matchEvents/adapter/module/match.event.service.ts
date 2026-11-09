@@ -4,7 +4,7 @@ import {
     Logger,
     NotFoundException,
   } from '@nestjs/common';
-import { IMatchRepository, Match, MatchState, MatchType } from '../../../match/domain';
+import { IMatchRepository } from '../../../match/domain';
 import { ITeamRepository } from '../../../team/domain';
 import { IPlayerRepository } from '../../../player/domain';
 import { MatchEventDTO, UpdateMatchEventDto } from '../dto';
@@ -13,6 +13,7 @@ import { IMatchEventService } from '../../../matchEvents/app/module';
 import { MatchEventFactory } from '../match.events.factory';
   
 import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_shared/domain/pagination';
+import { DataSource } from 'typeorm';
 
   @Injectable()
   export class MatchEventService implements IMatchEventService {
@@ -22,6 +23,7 @@ import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_share
       private teamRepository: ITeamRepository,
       private playerRepository: IPlayerRepository,
       private matchRepository: IMatchRepository,
+      private readonly dataSource: DataSource,
     ) {}
   
     async fetchAll(query?: PaginationQuery): Promise<PaginatedResult<MatchEvent>> {
@@ -65,11 +67,11 @@ import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_share
   
     async add(data: MatchEventDTO): Promise<MatchEvent> {
       try {
-        const { type, equipe, joueur, minute, match } = data;
+        const { equipe, joueur, match } = data;
 
         const newMatch = await this.matchRepository.matchs.findOne({
             where: { id: match },
-            relations: { poule: true, arbitres: true, events: true }
+            relations: { poule: true, arbitres: true, events: true, tournoi: true }
         });
         
         const team = await this.teamRepository.teams.findOne({
@@ -82,7 +84,7 @@ import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_share
             relations: { inscriptions: { team: true } }
         });
         
-        if (!match) {
+        if (!newMatch) {
             throw new NotFoundException('Match non trouvé');
         }
         if (!team) {
@@ -91,10 +93,46 @@ import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_share
         if (!player) {
             throw new NotFoundException('Jopueur non trouvé');
         }
+        if (player.isSuspended) {
+          throw new ConflictException('Un joueur suspendu ne peut pas apparaître dans un événement');
+        }
 
-        
+        const tournoiId = newMatch.tournoi?.id;
+        if (!tournoiId) {
+          throw new ConflictException('Le match n’est rattaché à aucun tournoi');
+        }
+        const [tournamentTeam] = await this.dataSource.query(
+          `SELECT id FROM tournament_teams
+           WHERE tournament_id = $1 AND team_id = $2 AND status = 'approved'`,
+          [tournoiId, equipe],
+        );
+        if (!tournamentTeam) {
+          throw new ConflictException(
+            'L’équipe n’est pas inscrite dans le tournoi du match',
+          );
+        }
+        const roster = await this.dataSource.query(
+          `SELECT id FROM tournament_rosters
+           WHERE tournament_team_id = $1 AND player_id = $2
+             AND joined_at <= $3
+             AND (left_at IS NULL OR left_at >= $3)
+           LIMIT 1`,
+          [tournamentTeam.id, joueur, newMatch.date],
+        );
+        if (!roster.length) {
+          throw new ConflictException(
+            'Le joueur n’était pas dans l’effectif de cette équipe à la date du match',
+          );
+        }
+
         return await this.eventRepository.events.create(
-            await MatchEventFactory.create(data, team, player, newMatch)
+            await MatchEventFactory.create(
+              data,
+              team,
+              player,
+              newMatch,
+              tournamentTeam.id,
+            )
         );
       } catch (error) {
         this.logger.error(error.message, 'ERROR::MatchService.add');
@@ -104,6 +142,7 @@ import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_share
   
     async edit(data: UpdateMatchEventDto): Promise<MatchEvent> {
       try {
+        void data;
         const events = new MatchEvent();
         return events;
       } catch (error) {
@@ -114,6 +153,7 @@ import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_share
     }
   
     async setState(id: string): Promise<boolean> {
+      void id;
       return false;
     }
   

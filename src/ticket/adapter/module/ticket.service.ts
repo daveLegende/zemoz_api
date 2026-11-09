@@ -42,7 +42,10 @@ export class TicketService implements ITicketService {
       if (accountId) where.account = { id: accountId };
       return await paginateQuery(this.ticketRepository.tickets, query, {
         where,
-        relations: { account: true }
+        relations: {
+          account: true,
+          tournoi: { organization: true },
+        },
       });
     } catch (error) {
       this.logger.error(error.message, 'ERROR::TicketService.fetchAll');
@@ -55,7 +58,10 @@ export class TicketService implements ITicketService {
       const ticket = await this.ticketRepository.tickets.findOne(
         {
           where: { id, ...(accountId && { account: { id: accountId } }) },
-          relations: { account: true }
+          relations: {
+            account: true,
+            tournoi: { organization: true },
+          }
         }
       );
       if (ticket) {
@@ -71,6 +77,10 @@ export class TicketService implements ITicketService {
   async search(data: Partial<Ticket>, accountId?: string): Promise<Ticket> {
     return await this.ticketRepository.tickets.findOne({
       where: { ...data, ...(accountId && { account: { id: accountId } }) },
+      relations: {
+        account: true,
+        tournoi: { organization: true },
+      },
     });
   }
 
@@ -146,7 +156,7 @@ export class TicketService implements ITicketService {
     const matchExist = matchs?.length
       ? await this.matchRepository.matchs.find({
           where: matchs.map((id) => ({ id })),
-          relations: { tournoi: true },
+            relations: { tournoi: { organization: true } },
         })
       : [];
 
@@ -179,6 +189,7 @@ export class TicketService implements ITicketService {
         position: TicketPosition.SORTIE,  // Initialement en dehors
       } as any, userExist as any, matchExist);
     ticketData.tournoi = matchExist[0]?.tournoi;
+      ticketData.account = userExist;
 
     const ticket = await this.ticketRepository.tickets.create(ticketData);
 
@@ -256,7 +267,10 @@ export class TicketService implements ITicketService {
       const { id, etat } = data;
       const ticket = id && (await this.ticketRepository.tickets.findOne({
         where: { id: id },
-        relations: { account: true }
+        relations: {
+          account: true,
+          tournoi: { organization: true },
+        }
       }));
 
       if (ticket) {

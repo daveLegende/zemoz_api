@@ -26,15 +26,27 @@ export abstract class CouponFactory {
     
     static getCoupon(coupon: Coupon): Coupon {
       if (coupon) {
+        const user = coupon.account
+          ? {
+              id: coupon.account.id,
+              firstname: coupon.account.firstname,
+              lastname: coupon.account.lastname,
+              email: coupon.account.email,
+              phone: coupon.account.phone,
+            }
+          : undefined;
         return {
           id: coupon.id,
-          account: coupon.account,
+          account: user,
+          user,
           totalOdds: coupon.totalOdds,
           gains: coupon.gains,
           amount: coupon.amount,
           etat: coupon.etat,
           isPaid: coupon.isPaid,
           couponBets: coupon.couponBets,
+          tournoi: coupon.tournoi,
+          organization: coupon.tournoi?.organization,
           isDeleted: coupon.isDeleted,
           createdAt: coupon.createdAt,
           updatedAt: coupon.updatedAt,

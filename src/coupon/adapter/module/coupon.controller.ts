@@ -20,6 +20,7 @@ import {
   ApiParam,
   ApiConsumes,
   ApiBearerAuth,
+  ApiQuery,
 } from '@nestjs/swagger';
 import { IDParamDTO, TournoiScopedQueryDTO } from '../../../_shared/adapter/dto';
 import { ICouponController, ICouponService } from '../../../coupon/app/module';
@@ -33,6 +34,7 @@ import { PaginatedResult, mapPaginated } from '../../../_shared/domain/paginatio
 import { OrganizationGuard } from '../../../organization/adapter/guard/organization.guard';
 import { RequireRole } from '../../../account/adapter/guard/require-role.decorator';
 import { OrganizationRole } from '../../../organization/framework/database/schema/organization_member.entity';
+import { PlatformRole } from '../../../account/domain/account.enum';
 
 @ApiTags('Coupon management')
 @ApiBearerAuth()
@@ -41,33 +43,75 @@ import { OrganizationRole } from '../../../organization/framework/database/schem
 export class CouponController implements ICouponController {
   constructor(private readonly couponService: ICouponService) {}
 
+  /**
+   * Détermine l'organisation à utiliser pour filtrer la liste :
+   * - organizationId explicite (query) -> prioritaire (déjà validé par OrganizationGuard)
+   * - SUPER_ADMIN sans organizationId   -> undefined (il voit tout)
+   * - membre d'une organisation avec un rôle autorisé -> son organisation active
+   * - sinon -> undefined (liste personnelle du compte)
+   */
+  private resolveOrganizationId(req: any, organizationId?: string): string | undefined {
+    if (organizationId) return organizationId;
+    if (req?.account?.platformRole === PlatformRole.SUPER_ADMIN) return undefined;
+    const ids: string[] = req?.organizationIds ?? [];
+    return ids.length === 1 ? ids[0] : undefined;
+  }
+
   @Get()
+  @UseGuards(OrganizationGuard)
+  @RequireRole({
+    organizationRole: [
+      OrganizationRole.OWNER,
+      OrganizationRole.ADMIN,
+      OrganizationRole.MANAGER,
+    ],
+    organizationScopeOptional: true,
+  })
   // @HasPermission(AccessEnum.CAN_SHOW_USER_LIST)
   @ApiConsumes('multipart/form-data', 'application/json')
   @ApiOperation({
     summary: 'Coupons list',
-    description: 'Fetch all Coupons in the DB',
+    description: 'Super admins can fetch all coupons. Organization members can fetch coupons from their active organization.',
   })
+  @ApiQuery({ name: 'organizationId', required: false, type: String })
   // @ApiResponse({ type: [CouponAccountDTO] })
-  async all(@Query() query?: TournoiScopedQueryDTO, @Req() req?: any): Promise<PaginatedResult<Coupon>> {
-    const coupons = await this.couponService.fetchAll(query, req.account.id);
+  async all(
+    @Query() query?: TournoiScopedQueryDTO,
+    @Query('organizationId') organizationIdParam?: string,
+    @Req() req?: any,
+  ): Promise<PaginatedResult<Coupon>> {
+    const organizationId = this.resolveOrganizationId(req, organizationIdParam);
+    if (organizationId) {
+      const organizationCoupons = await this.couponService.fetchByOrganization(
+        organizationId,
+        query,
+      );
+      return mapPaginated(organizationCoupons, (coupon) =>
+        CouponFactory.getCoupon(coupon),
+      );
+    }
+    const accountId = req.account.platformRole === PlatformRole.SUPER_ADMIN
+      ? undefined
+      : req.account.id;
+    const coupons = await this.couponService.fetchAll(query, accountId);
     return mapPaginated(coupons, (coupon) => CouponFactory.getCoupon(coupon));
   }
 
   @Get('organization/:organizationId')
   @UseGuards(OrganizationGuard)
   @RequireRole({
-    organizationRole: [OrganizationRole.OWNER, OrganizationRole.ADMIN],
+    organizationRole: [
+      OrganizationRole.OWNER,
+      OrganizationRole.ADMIN,
+      OrganizationRole.MANAGER,
+    ],
   })
   async byOrganization(
     @Param('organizationId') organizationId: string,
     @Query() query?: TournoiScopedQueryDTO,
   ): Promise<PaginatedResult<Coupon>> {
     const coupons = await this.couponService.fetchByOrganization(organizationId, query);
-    return mapPaginated(coupons, (coupon) => ({
-      ...CouponFactory.getCoupon(coupon),
-      user: coupon.account,
-    } as Coupon));
+    return mapPaginated(coupons, (coupon) => CouponFactory.getCoupon(coupon));
   }
 
 
@@ -81,7 +125,10 @@ export class CouponController implements ICouponController {
   })
   // @ApiResponse({ type: [CouponAccountDTO] })
   async getPendingCoupons(@Query('tournoiId') tournoiId?: string, @Req() req?: any): Promise<Coupon[]> {
-    const coupons = await this.couponService.getPendingCoupons(req.account.id, tournoiId);
+    const accountId = req.account.platformRole === PlatformRole.SUPER_ADMIN
+      ? undefined
+      : req.account.id;
+    const coupons = await this.couponService.getPendingCoupons(accountId, tournoiId);
     return coupons?.map((coupon) => CouponFactory.getCoupon(coupon));
   }
 
@@ -89,7 +136,10 @@ export class CouponController implements ICouponController {
   @Get('search')
   async search(@Query() param: Coupon, @Req() req?: any): Promise<Coupon> {
     if (param) {
-      return CouponFactory.getCoupon(await this.couponService.search(param, req.account.id));
+      const accountId = req.account.platformRole === PlatformRole.SUPER_ADMIN
+        ? undefined
+        : req.account.id;
+      return CouponFactory.getCoupon(await this.couponService.search(param, accountId));
     }
   }
 
@@ -106,7 +156,10 @@ export class CouponController implements ICouponController {
   })
   @ApiResponse({ type: DocCouponOutputDto })
   async show(@Param() { id }: IDParamDTO, @Req() req?: any): Promise<Coupon> {
-    return CouponFactory.getCoupon(await this.couponService.fetchOne(id, req.account.id));
+    const accountId = req.account.platformRole === PlatformRole.SUPER_ADMIN
+      ? undefined
+      : req.account.id;
+    return CouponFactory.getCoupon(await this.couponService.fetchOne(id, accountId));
   }
 
   /**

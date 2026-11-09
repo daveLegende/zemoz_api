@@ -127,7 +127,9 @@ export class IAppModule {}
         database: configService.get<string>('DB_NAME') || process.env.DB_NAME || 'petitpotopro',
         logger: 'advanced-console',
         logging: ['error'],
-        synchronize: configService.get<string>('NODE_ENV') !== 'production',
+        synchronize:
+          configService.get<string>('NODE_ENV') !== 'production' &&
+          configService.get<string>('DB_SYNCHRONIZE') === 'true',
         autoLoadEntities: true,
         entities: [__dirname + '/**/*.entity{.ts,.js}'],
       }),

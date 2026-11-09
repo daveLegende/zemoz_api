@@ -15,6 +15,33 @@ export class TeamEntity extends ATimestamp implements Team {
     @Column()
     name: string;
 
+    @Column({ name: 'licence_no', nullable: true, unique: true })
+    licenceNo?: string;
+
+    @Column({ name: 'name_normalized', nullable: true })
+    nameNormalized?: string;
+
+    @Column({ name: 'city', nullable: true })
+    city?: string;
+
+    @Column({ name: 'city_normalized', nullable: true })
+    cityNormalized?: string;
+
+    @Column({ name: 'logo_url', nullable: true })
+    logoUrl?: string;
+
+    @Column({ name: 'captain_player_id', type: 'uuid', nullable: true })
+    captainPlayerId?: string;
+
+    @Column({ name: 'is_active', default: true })
+    isActive: boolean;
+
+    @Column({ name: 'created_by_organization_id', type: 'uuid', nullable: true })
+    createdByOrganizationId?: string;
+
+    @Column({ name: 'created_by_user_id', type: 'uuid', nullable: true })
+    createdByUserId?: string;
+
     @Column({ nullable: true })
     coach?: string;
 

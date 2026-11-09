@@ -17,6 +17,7 @@ import {
   ApiParam,
   ApiConsumes,
   ApiBearerAuth,
+  ApiQuery,
 } from '@nestjs/swagger';
 import { IDParamDTO, PaginationQueryDTO } from '../../../_shared/adapter/dto';
 import { TournoiCouponBetFactory } from '../tournoi_coupon_bet.factory';
@@ -26,29 +27,47 @@ import { TournoiCouponBet } from '../../../tournoiCouponBet/domain';
 import { ITournoiCouponBetController, ITournoiCouponBetService } from '../../../tournoiCouponBet/app/module';
 import { UserGuard, AdminGuard } from '../../../account/adapter/guard/auth.guard';
 import { PaginatedResult, mapPaginated } from '../../../_shared/domain/pagination';
+import { OrganizationGuard } from '../../../organization/adapter/guard/organization.guard';
+import { RequireRole } from '../../../account/adapter/guard/require-role.decorator';
+import { OrganizationRole } from '../../../organization/framework/database/schema/organization_member.entity';
 
 @ApiTags('Coupon management')
 @ApiBearerAuth()
-@UseGuards(UserGuard, AdminGuard)
+@UseGuards(UserGuard)
 @Controller('tournoi-coupon-bets')
 export class TournoiCouponBetController implements ITournoiCouponBetController {
   constructor(private readonly couponBetService: ITournoiCouponBetService) { }
 
   @Get()
+  @UseGuards(OrganizationGuard)
+  @RequireRole({
+    organizationRole: [
+      OrganizationRole.OWNER,
+      OrganizationRole.ADMIN,
+      OrganizationRole.MANAGER,
+    ],
+  })
   // @HasPermission(AccessEnum.CAN_SHOW_USER_LIST)
   @ApiConsumes('multipart/form-data', 'application/json')
   @ApiOperation({
     summary: 'Coupons list',
-    description: 'Fetch all Coupons in the DB',
+    description: 'Super admins can fetch all tournament coupon bets; organization members must provide their organizationId.',
   })
+  @ApiQuery({ name: 'organizationId', required: false, type: String })
   // @ApiResponse({ type: [CouponAccountDTO] })
-  async all(@Query() query?: PaginationQueryDTO): Promise<PaginatedResult<TournoiCouponBet>> {
-    const coupons = await this.couponBetService.fetchAll(query);
+  async all(
+    @Query() query?: PaginationQueryDTO,
+    @Query('organizationId') organizationId?: string,
+  ): Promise<PaginatedResult<TournoiCouponBet>> {
+    const coupons = organizationId
+      ? await this.couponBetService.fetchByOrganization(organizationId, query)
+      : await this.couponBetService.fetchAll(query);
     return mapPaginated(coupons, (coupon) => TournoiCouponBetFactory.getCouponBet(coupon));
   }
 
 
   @Get('search')
+  @UseGuards(AdminGuard)
   async search(@Query() param: TournoiCouponBet): Promise<TournoiCouponBet> {
     if (param) {
       return TournoiCouponBetFactory.getCouponBet(await this.couponBetService.search(param));
@@ -56,6 +75,7 @@ export class TournoiCouponBetController implements ITournoiCouponBetController {
   }
 
   @Get(':id')
+  @UseGuards(AdminGuard)
   // @HasPermission(AccessEnum.CAN_SHOW_USER)
   @ApiOperation({
     summary: 'One Coupon',
@@ -76,6 +96,7 @@ export class TournoiCouponBetController implements ITournoiCouponBetController {
    * @method POST
    */
   @Post()
+  @UseGuards(AdminGuard)
   @ApiOperation({
     summary: 'Create Coupon',
   })
@@ -93,6 +114,7 @@ export class TournoiCouponBetController implements ITournoiCouponBetController {
    */
 
   @Patch()
+  @UseGuards(AdminGuard)
   @ApiBody({ type: UpdateTournoiCouponBetDTO })
   @ApiResponse({ type: DocTournoiCouponBetOutputDto })
   async update(
@@ -102,6 +124,7 @@ export class TournoiCouponBetController implements ITournoiCouponBetController {
   }
 
   @Patch('state/:id')
+  @UseGuards(AdminGuard)
   // @HasPermission(AccessEnum.CAN_SET_USER_STATE)
   @ApiParam({ type: String, name: 'id', description: 'ID of the coupon' })
   @ApiResponse({ type: Boolean })
@@ -113,6 +136,7 @@ export class TournoiCouponBetController implements ITournoiCouponBetController {
    * @method DELETE
    */
   @Delete(':id')
+  @UseGuards(AdminGuard)
   // @HasPermission(AccessEnum.CAN_DELETE_USER)
   @ApiOperation({ summary: 'Remove coupon' })
   @ApiParam({

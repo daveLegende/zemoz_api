@@ -47,7 +47,7 @@ export class AccountController {
   @UseGuards(OrganizationStatsGuard)
   @ApiOperation({
     summary:
-      'Statistiques d’une organisation. ORGANIZER : organisation du token. SUPER_ADMIN : organisationId obligatoire.',
+      'Statistiques d’une organisation. USER : organisation liée par adhésion active. SUPER_ADMIN : organisationId obligatoire.',
   })
   @ApiOkResponse({ type: OrganisationStatsDto })
   getOrganisationStats(@Req() req: any, @Query() query: OrganisationStatsQueryDto) {

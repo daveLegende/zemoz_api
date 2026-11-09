@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Controller,
   Get,
   Post,
@@ -253,13 +254,30 @@ export class MatchController implements IMatchController {
   @Patch(':id/penalty-scores')
   @HttpCode(HttpStatus.OK)
   @UsePipes(new ValidationPipe({ transform: true }))
-  async updatePenaltyScoresWithParam(@Body() data: UpdateMatchPenaltyScoreDto) {
+  async updatePenaltyScoresWithParam(
+    @Param('id') id: string,
+    @Body() data: UpdateMatchPenaltyScoreDto,
+  ) {
+    if (id !== data.id) {
+      throw new BadRequestException(
+        "L'identifiant du match dans l'URL doit correspondre à celui du corps.",
+      );
+    }
     return await this.matchService.updatePenaltyScores(data);
   }
 
   @Patch(':id/tir-aux-buts')
   @HttpCode(HttpStatus.OK)
-  async activateTirAuxButs(@Body() data: UpdateMatchPenaltyStateDto) {
+  @UsePipes(new ValidationPipe({ transform: true }))
+  async activateTirAuxButs(
+    @Param('id') id: string,
+    @Body() data: UpdateMatchPenaltyStateDto,
+  ) {
+    if (id !== data.id) {
+      throw new BadRequestException(
+        "L'identifiant du match dans l'URL doit correspondre à celui du corps.",
+      );
+    }
     return await this.matchService.updateTirAuxButsStatus(data);
   }
 

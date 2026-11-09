@@ -32,4 +32,10 @@ export class TeamPlayerEntity extends ATimestamp implements TeamPlayer {
 
   @Column({ nullable: true, default: 'ACTIF' })
   statut?: string;
+
+  @Column({ name: 'joined_at', type: 'timestamp', default: () => 'now()' })
+  joinedAt?: Date;
+
+  @Column({ name: 'left_at', type: 'timestamp', nullable: true })
+  leftAt?: Date;
 }

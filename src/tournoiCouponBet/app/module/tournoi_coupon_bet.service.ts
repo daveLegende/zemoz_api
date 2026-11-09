@@ -7,6 +7,11 @@ export abstract class ITournoiCouponBetService {
 
   abstract fetchAll(query?: PaginationQuery): Promise<PaginatedResult<TournoiCouponBet>>;
 
+  abstract fetchByOrganization(
+    organizationId: string,
+    query?: PaginationQuery,
+  ): Promise<PaginatedResult<TournoiCouponBet>>;
+
   abstract fetchOne(id: string): Promise<TournoiCouponBet>;
 
   abstract edit(data: IUpdateTournoiCouponBetDTO): Promise<TournoiCouponBet>;

@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 
 import { MatchService } from './match.service';
@@ -105,6 +105,7 @@ const mockMatchEventRepo = () => ({
 
 const mockGateway = () => ({
   server: { emit: jest.fn() },
+  emitMatchEvent: jest.fn(),
 });
 
 // ---------------------------------------------------------------------------
@@ -267,5 +268,43 @@ describe('MatchService — updateScore (multi-tournoi)', () => {
         minuite: 10,
       }),
     ).rejects.toThrow(NotFoundException);
+  });
+
+  it('fait avancer un match à venir vers EN_COURS', async () => {
+    const match = makeMatch('team-home-uuid', 'team-away-uuid');
+    match.etat = MatchState.A_VENIR;
+    matchRepo.matchs.findOne.mockResolvedValue(match);
+    const updateState = jest
+      .spyOn(service, 'updateState')
+      .mockResolvedValue(match);
+
+    await expect(service.setState(match.id)).resolves.toBe(true);
+
+    expect(updateState).toHaveBeenCalledWith(
+      { id: match.id, etat: MatchState.EN_COURS },
+      undefined,
+    );
+    updateState.mockRestore();
+  });
+
+  it('ne fait pas avancer un match déjà terminé', async () => {
+    const match = makeMatch('team-home-uuid', 'team-away-uuid');
+    match.etat = MatchState.TERMINER;
+    matchRepo.matchs.findOne.mockResolvedValue(match);
+    const updateState = jest.spyOn(service, 'updateState');
+
+    await expect(service.setState(match.id)).resolves.toBe(false);
+    expect(updateState).not.toHaveBeenCalled();
+    updateState.mockRestore();
+  });
+
+  it('refuse une transition d’état qui ne correspond pas au DTO', async () => {
+    const match = makeMatch('team-home-uuid', 'team-away-uuid');
+    match.etat = MatchState.A_VENIR;
+    matchRepo.matchs.findOne.mockResolvedValue(match);
+
+    await expect(
+      service.updateState({ id: match.id, etat: MatchState.TERMINER }),
+    ).rejects.toThrow(BadRequestException);
   });
 });

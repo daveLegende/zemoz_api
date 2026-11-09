@@ -6,7 +6,7 @@ import { Tournoi } from "../../tournoi/domain";
 
 export class TournoiCoupon extends ITimestamp {
     id: string;
-    user: User;
+    user: Partial<User>;
     totalOdds: number;
     amount: number;
     gains: number;
@@ -15,4 +15,5 @@ export class TournoiCoupon extends ITimestamp {
     isDeleted: boolean;
     isPaid: boolean;
     tournoi?: Tournoi;
+    organization?: any;
 }

@@ -8,5 +8,9 @@ export class Transaction extends ITimestamp {
     amount: number;
     frais?: number;
     phone: string;
-    account?: Account;
+    account?: Partial<Account>;
+    user?: Partial<Account>;
+    admin?: Partial<Account>;
+    recipient?: Partial<Account>;
+    processedBy?: Partial<Account>;
 }

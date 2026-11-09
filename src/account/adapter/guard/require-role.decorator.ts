@@ -8,6 +8,7 @@ export const REQUIRE_ROLE_KEY = 'require_role';
 export interface RequireRoleOptions {
   platformRole?: PlatformRole | PlatformRole[];
   organizationRole?: OrganizationRole | OrganizationRole[];
+  organizationScopeOptional?: boolean;
   allowPlatformSuperAdmin?: boolean;
   tournoiRole?: TournoiRole | TournoiRole[];
 }

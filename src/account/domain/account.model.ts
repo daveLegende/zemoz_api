@@ -5,7 +5,7 @@ export interface Account {
   firstname: string;
   lastname: string;
   email?: string;
-  phone: string;
+  phone?: string;
   solde: number;
   sex?: SexEnum;
   country?: string;

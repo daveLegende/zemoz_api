@@ -1,10 +1,7 @@
-import * as dotenv from 'dotenv';
-dotenv.config({ path: '.test.env' });
-
-import { DataSource } from 'typeorm';
-import * as bcrypt from 'bcryptjs'; // Changed to bcryptjs which was used in seed.service.ts
+import * as bcrypt from 'bcryptjs';
 import * as fs from 'fs';
 import * as path from 'path';
+import { AppDataSource } from '../data-source';
 
 import { AccountEntity } from './account/framework/database/schema/account.entity';
 import { PlatformRole, SexEnum } from './account/domain/account.enum';
@@ -56,18 +53,6 @@ import { OtpEntity } from './otp/framework/database/schema/otp.entity';
 import { ForgotPassEntity } from './forgotpass/framework/database/schema/fgp.entity';
 import { PasswordEntity } from './password/entity/pwd.entity';
 
-const AppDataSource = new DataSource({
-  type: 'postgres',
-  host: process.env.DB_HOST || 'localhost',
-  port: Number(process.env.DB_PORT || 5432),
-  username: process.env.DB_USERNAME || 'postgres',
-  password: process.env.DB_PASSWORD || '1234',
-  database: process.env.DB_NAME || 'petitpotopro',
-  synchronize: true,
-  logging: false,
-  entities: [path.join(__dirname, '..', '..', '..', '**', '*.entity{.ts,.js}')],
-});
-
 const FIRST_NAMES = [
   'Koffi', 'Kodjo', 'Komla', 'Kossi', 'Yao', 'Folly', 'Elom', 'Edem', 'Senam', 'Delali',
   'Emmanuel', 'Kevin', 'Serge', 'Pascal', 'Gilbert', 'Steve', 'Afi', 'Ama', 'Akossiwa', 'Adjo',
@@ -115,12 +100,21 @@ function slug(value: string): string {
     .replace(/(^-|-$)/g, '');
 }
 
+function normalizeText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+
 function pick<T>(items: T[], index: number): T {
   return items[index % items.length];
 }
 
 async function seed() {
-  console.log('🌱 Seed PetitPoto — modèle ACCOUNTS uniquement');
+  console.log('🌱 Seed PetitPoto — jeu de données complet');
 
   await AppDataSource.initialize();
 
@@ -128,6 +122,65 @@ async function seed() {
   await qr.connect();
 
   try {
+    const migrationObjects = await qr.query(`
+      SELECT
+        to_regclass('public.tournament_teams') IS NOT NULL AS tournament_teams,
+        to_regclass('public.tournament_rosters') IS NOT NULL AS tournament_rosters,
+        to_regclass('public.team_licence_seq') IS NOT NULL AS team_licence_seq,
+        to_regclass('public.player_licence_seq') IS NOT NULL AS player_licence_seq,
+        to_regprocedure('public.format_licence(text,bigint)') IS NOT NULL AS format_licence,
+        to_regclass('public.team_staff') IS NOT NULL AS team_staff,
+        to_regclass('public.registration_requests') IS NOT NULL AS registration_requests,
+        to_regclass('public.player_transfers') IS NOT NULL AS player_transfers,
+        to_regclass('public.team_player_invitations') IS NOT NULL AS team_player_invitations,
+        to_regclass('public.organization_limits') IS NOT NULL AS organization_limits,
+        to_regclass('public.team_claim_requests') IS NOT NULL AS team_claim_requests,
+        to_regclass('public.audit_log') IS NOT NULL AS audit_log,
+        EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'teams'
+            AND column_name = 'created_by_organization_id'
+        ) AS team_created_by_organization_id,
+        EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'teams'
+            AND column_name = 'created_by_user_id'
+        ) AS team_created_by_user_id,
+        EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'players'
+            AND column_name = 'created_by_organization_id'
+        ) AS player_created_by_organization_id,
+        EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'players'
+            AND column_name = 'created_by_user_id'
+        ) AS player_created_by_user_id
+    `);
+    const migrationState = migrationObjects[0];
+    if (
+      !migrationState.tournament_teams ||
+      !migrationState.tournament_rosters ||
+      !migrationState.team_licence_seq ||
+      !migrationState.player_licence_seq ||
+      !migrationState.format_licence ||
+      !migrationState.team_staff ||
+      !migrationState.registration_requests ||
+      !migrationState.player_transfers ||
+      !migrationState.team_player_invitations ||
+      !migrationState.organization_limits ||
+      !migrationState.team_claim_requests ||
+      !migrationState.audit_log ||
+      !migrationState.team_created_by_organization_id ||
+      !migrationState.team_created_by_user_id ||
+      !migrationState.player_created_by_organization_id ||
+      !migrationState.player_created_by_user_id
+    ) {
+      throw new Error(
+        'Appliquez les migrations GlobalPlayersAndTournamentRosters et OrganizationRegistrationReview avant de lancer cette seed.',
+      );
+    }
+
     console.log('🧹 Nettoyage des données de démonstration...');
     const demoTables = [
       'match_events',
@@ -137,8 +190,18 @@ async function seed() {
       'coupons',
       'bets',
       'tickets',
+      'transactions',
+      'pronos',
+      'paris',
+      'mvp_votes',
+      'infos',
+      'otp',
+      'forgotpass',
+      'passwords',
       'matchs_arbitres',
       'matchs',
+      'tournament_rosters',
+      'tournament_teams',
       'team_players',
       'players',
       'teams',
@@ -286,17 +349,25 @@ async function seed() {
     for (let tIndex = 0; tIndex < TOURNAMENT_NAMES.length; tIndex++) {
       const [baseName, baseSlug] = TOURNAMENT_NAMES[tIndex];
       const year = 2026;
-      const tournament = await tournoiRepo.save(tournoiRepo.create({
-        name: `${baseName} ${organizations[orgIndex].name} ${year}`,
-        editionName: `Édition ${year}`,
-        edition: year,
-        annee: new Date(`${year}-01-01T00:00:00Z`),
-        slug: `${organizations[orgIndex].slug}-${baseSlug}-${year}`,
-        status: 'ACTIVE',
-        ticketsEnabled: true,
-        bettingEnabled: true,
-        organization: organizations[orgIndex],
-      }));
+      const tournament = await tournoiRepo.save(
+        tournoiRepo.create({
+          name: `${baseName} ${organizations[orgIndex].name} ${year}`,
+          editionName: `Édition ${year}`,
+          edition: year,
+          annee: new Date(`${year}-01-01T00:00:00Z`),
+          slug: `${organizations[orgIndex].slug}-${baseSlug}-${year}`,
+          status: 'ACTIVE',
+          ticketsEnabled: true,
+          bettingEnabled: true,
+          minPlayers: 6,
+          maxPlayers: 20,
+          allowTransfers: true,
+          transferWindowStart: new Date(Date.UTC(year, 0, 1)),
+          transferWindowEnd: new Date(Date.UTC(year, 11, 31)),
+          registrationsOpen: true,
+          organization: organizations[orgIndex],
+        }),
+      );
       tournaments.push(tournament);
 
       await tournoiMemberRepo.save(tournoiMemberRepo.create({
@@ -328,6 +399,18 @@ async function seed() {
   const allTeamPlayers: TeamPlayerEntity[] = [];
   const players: PlayerEntity[] = [];
   const tournamentContext = new Map<string, { teams: TeamEntity[]; poules: PouleEntity[]; teamPlayers: TeamPlayerEntity[] }>();
+  const teamLicenceRows: { licence_no: string }[] = await AppDataSource.query(
+    `SELECT format_licence('EQ', nextval('team_licence_seq')) AS licence_no
+     FROM generate_series(1, $1::integer) AS series(sequence_number)
+     ORDER BY series.sequence_number`,
+    [tournaments.length * 8],
+  );
+  const playerLicenceRows: { licence_no: string }[] = await AppDataSource.query(
+    `SELECT format_licence('PP', nextval('player_licence_seq')) AS licence_no
+     FROM generate_series(1, $1::integer) AS series(sequence_number)
+     ORDER BY series.sequence_number`,
+    [tournaments.length * 8 * 6],
+  );
 
   for (let tournamentIndex = 0; tournamentIndex < tournaments.length; tournamentIndex++) {
     const tournament = tournaments[tournamentIndex];
@@ -345,43 +428,155 @@ async function seed() {
     const teamPlayers: TeamPlayerEntity[] = [];
 
     for (let teamIndex = 0; teamIndex < 8; teamIndex++) {
-      const team = await teamRepo.save(teamRepo.create({
-        name: `${TEAM_BASE[teamIndex]} ${tournamentIndex + 1}`,
-        coach: `${pick(FIRST_NAMES, teamIndex + tournamentIndex)} ${pick(LAST_NAMES, teamIndex * 2 + tournamentIndex)}`,
-        commune: CITIES[tournamentIndex % CITIES.length],
-        points: 0,
-        matchJoues: 0,
-        butMarques: 0,
-        butConcedes: 0,
-        logo: `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(TEAM_BASE[teamIndex] + tournamentIndex)}`,
-        tournoi: tournament,
-        poule: teamIndex < 4 ? pouleA : pouleB,
-      }));
+      const teamName = `${TEAM_BASE[teamIndex]} ${tournamentIndex + 1}`;
+      const city = CITIES[tournamentIndex % CITIES.length];
+      const logoUrl = `https://api.dicebear.com/9.x/initials/svg?seed=${encodeURIComponent(TEAM_BASE[teamIndex] + tournamentIndex)}`;
+      const organizationIndex = Math.floor(
+        tournamentIndex / TOURNAMENT_NAMES.length,
+      );
+      const team = await teamRepo.save(
+        teamRepo.create({
+          name: teamName,
+          licenceNo:
+            teamLicenceRows[tournamentIndex * 8 + teamIndex].licence_no,
+          nameNormalized: normalizeText(teamName),
+          city,
+          cityNormalized: normalizeText(city),
+          logoUrl,
+          isActive: true,
+          createdByOrganizationId: organizations[organizationIndex].id,
+          createdByUserId: adminAccounts[organizationIndex].id,
+          coach: `${pick(FIRST_NAMES, teamIndex + tournamentIndex)} ${pick(LAST_NAMES, teamIndex * 2 + tournamentIndex)}`,
+          commune: city,
+          points: 0,
+          matchJoues: 0,
+          butMarques: 0,
+          butConcedes: 0,
+          logo: logoUrl,
+          tournoi: tournament,
+          poule: teamIndex < 4 ? pouleA : pouleB,
+        }),
+      );
       teams.push(team);
       allTeams.push(team);
 
       for (let playerIndex = 0; playerIndex < 6; playerIndex++) {
-        const player = await playerRepo.save(playerRepo.create({
-          name: `${pick(FIRST_NAMES, playerIndex + teamIndex * 2 + tournamentIndex)} ${pick(LAST_NAMES, playerIndex * 3 + teamIndex + tournamentIndex)}`,
-          age: 18 + ((playerIndex + teamIndex) % 13),
-          phone: `+22892${String(100000 + tournamentIndex * 100 + teamIndex * 10 + playerIndex).padStart(6, '0')}`,
-          avatar: `https://api.dicebear.com/9.x/personas/svg?seed=p${tournamentIndex}-${teamIndex}-${playerIndex}`,
-        }));
+        const linkedAccountIndex = tournamentIndex * 8 + teamIndex;
+        const linkedAccount =
+          playerIndex === 0 && linkedAccountIndex < users.length
+            ? users[linkedAccountIndex]
+            : undefined;
+        const firstName =
+          linkedAccount?.firstname ??
+          pick(FIRST_NAMES, playerIndex + teamIndex * 2 + tournamentIndex);
+        const lastName =
+          linkedAccount?.lastname ??
+          pick(LAST_NAMES, playerIndex * 3 + teamIndex + tournamentIndex);
+        const age = 18 + ((playerIndex + teamIndex) % 13);
+        const position =
+          playerIndex === 0
+            ? 'GARDIEN'
+            : playerIndex <= 2
+              ? 'DEFENSEUR'
+              : playerIndex <= 4
+                ? 'MILIEU'
+                : 'ATTAQUANT';
+        const photoUrl = `https://api.dicebear.com/9.x/personas/svg?seed=p${tournamentIndex}-${teamIndex}-${playerIndex}`;
+        const player = await playerRepo.save(
+          playerRepo.create({
+            name: `${firstName} ${lastName}`,
+            licenceNo:
+              playerLicenceRows[
+                tournamentIndex * 8 * 6 + teamIndex * 6 + playerIndex
+              ].licence_no,
+            firstName,
+            lastName,
+            birthDate: `${2026 - age}-01-01`,
+            age,
+            phone: `+22892${String(100000 + tournamentIndex * 100 + teamIndex * 10 + playerIndex).padStart(6, '0')}`,
+            avatar: photoUrl,
+            photoUrl,
+            position,
+            userId: linkedAccount?.id,
+            isSuspended: false,
+            needsReview: false,
+            createdByOrganizationId: organizations[organizationIndex].id,
+            createdByUserId: adminAccounts[organizationIndex].id,
+          }),
+        );
         players.push(player);
+        if (playerIndex === 0) {
+          team.captainPlayerId = player.id;
+        }
 
-        const inscription = await teamPlayerRepo.save(teamPlayerRepo.create({
-          player,
-          team,
-          numeroMaillot: playerIndex + 1,
-          poste: playerIndex === 0 ? 'GARDIEN' : playerIndex <= 2 ? 'DEFENSEUR' : playerIndex <= 4 ? 'MILIEU' : 'ATTAQUANT',
-          buts: playerIndex === 5 ? 3 : playerIndex === 4 ? 2 : 0,
-          passes: playerIndex === 4 ? 2 : playerIndex === 3 ? 1 : 0,
-          statut: 'ACTIF',
-        }));
+        const inscription = await teamPlayerRepo.save(
+          teamPlayerRepo.create({
+            player,
+            team,
+            numeroMaillot: playerIndex + 1,
+            poste: position,
+            buts: playerIndex === 5 ? 3 : playerIndex === 4 ? 2 : 0,
+            passes: playerIndex === 4 ? 2 : playerIndex === 3 ? 1 : 0,
+            statut: 'ACTIF',
+            joinedAt: new Date(Date.UTC(2026, 0, 1)),
+          }),
+        );
         teamPlayers.push(inscription);
         allTeamPlayers.push(inscription);
       }
+      await teamRepo.save(team);
     }
+
+    const tournamentTeamRows: { id: string; team_id: string }[] =
+      await AppDataSource.query(
+        `INSERT INTO tournament_teams
+          (tournament_id, team_id, status, decided_by, decided_at)
+         SELECT $1::uuid, team_id, 'approved', $2::uuid, now()
+         FROM unnest($3::uuid[]) AS team_ids(team_id)
+         RETURNING id, team_id`,
+        [
+          tournament.id,
+          adminAccounts[
+            Math.floor(tournamentIndex / TOURNAMENT_NAMES.length)
+          ].id,
+          teams.map((team) => team.id),
+        ],
+      );
+    const tournamentTeamIds = new Map(
+      tournamentTeamRows.map((row) => [row.team_id, row.id]),
+    );
+    const rosterValues: string[] = [];
+    const rosterParameters: (string | number | Date)[] = [];
+
+    for (const inscription of teamPlayers) {
+      const tournamentTeamId = tournamentTeamIds.get(inscription.team.id);
+      if (!tournamentTeamId) {
+        throw new Error(
+          `Missing tournament team for team ${inscription.team.id}`,
+        );
+      }
+      const parameterOffset = rosterParameters.length;
+      rosterParameters.push(
+        tournamentTeamId,
+        tournament.id,
+        inscription.player.id,
+        inscription.numeroMaillot,
+        inscription.joinedAt ?? new Date(Date.UTC(2026, 0, 1)),
+      );
+      rosterValues.push(
+        `($${parameterOffset + 1}::uuid, ` +
+          `$${parameterOffset + 2}::uuid, $${parameterOffset + 3}::uuid, ` +
+          `$${parameterOffset + 4}::integer, 'regular', ` +
+          `$${parameterOffset + 5}::timestamp)`,
+      );
+    }
+
+    await AppDataSource.query(
+      `INSERT INTO tournament_rosters
+        (tournament_team_id, tournament_id, player_id, jersey_number, kind, joined_at)
+       VALUES ${rosterValues.join(', ')}`,
+      rosterParameters,
+    );
 
     tournamentContext.set(tournament.id, { teams, poules: [pouleA, pouleB], teamPlayers });
   }
@@ -663,6 +858,8 @@ async function seed() {
       poules: await pouleRepo.count(),
       players: await playerRepo.count(),
       teamPlayers: await teamPlayerRepo.count(),
+      tournamentTeams: allTeams.length,
+      tournamentRosters: allTeamPlayers.length,
       arbitres: await arbitreRepo.count(),
       matches: await matchRepo.count(),
       matchEvents: await eventRepo.count(),

@@ -5,7 +5,8 @@ import { CouponBet } from "../../couponBet/domain";
 
 export class Coupon extends ITimestamp {
     id: string;
-    account: Account;
+    account: Partial<Account>;
+    user?: Partial<Account>;
     totalOdds: number;
     amount: number;
     gains: number;
@@ -14,4 +15,5 @@ export class Coupon extends ITimestamp {
     isDeleted: boolean;
     isPaid: boolean;
     tournoi?: any;
+    organization?: any;
 }

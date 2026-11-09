@@ -10,6 +10,7 @@ import { UserRepositoryModule } from '../../../account/framework/database/user.r
 import { AdminAuthApiModule } from '../../../account/framework/API';
 import { AdminRepositoryModule } from '../../../account/framework/database/admin.repository.module';
 import { MatchRepositoryModule } from '../../../match/framework/database/match.repository.module';
+import { OrganizationModule } from '../../../organization/adapter/module/organization.module';
 
 
 @Module({
@@ -22,6 +23,7 @@ import { MatchRepositoryModule } from '../../../match/framework/database/match.r
     AuthApiModule,
     AdminRepositoryModule,
     AdminAuthApiModule,
+    OrganizationModule,
   ],
   controllers: [CouponBetController],
   providers: [{ provide: ICouponBetService, useClass: CouponBetService }],

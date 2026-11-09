@@ -24,6 +24,9 @@ export class MatchEventEntity extends ATimestamp implements MatchEvent {
   @Column('int')
   minute: number;
 
+  @Column({ name: 'tournament_team_id', type: 'uuid', nullable: true })
+  tournamentTeamId?: string;
+
   @ManyToOne(() => MatchEntity, (match) => match.events, {
     onDelete: 'CASCADE',
   })

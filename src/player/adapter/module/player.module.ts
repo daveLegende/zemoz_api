@@ -10,6 +10,7 @@ import { AdminRepositoryModule } from '../../../account/framework/database/admin
 import { AuthApiModule } from '../../../account/framework/API';
 import { UserRepositoryModule } from '../../../account/framework/database/user.repository.module';
 import { CloudinaryModule } from '../../../shared/infrastructure/cloudinary/cloudinary.module';
+import { CompetitionModule } from '../../../competition/competition.module';
 
 
 @Module({
@@ -22,6 +23,7 @@ import { CloudinaryModule } from '../../../shared/infrastructure/cloudinary/clou
     AdminRepositoryModule, 
     AdminAuthApiModule,
     CloudinaryModule,
+    CompetitionModule,
   ],
   controllers: [PlayerController],
   providers: [{ provide: IPlayerService, useClass: PlayerService }],

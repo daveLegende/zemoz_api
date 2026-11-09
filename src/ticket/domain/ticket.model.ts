@@ -12,11 +12,13 @@ export class Ticket extends ITimestamp {
   date: Date;
   lastScanDate?: Date;
   etat: TicketState;
-  account: Account;
+  account: Partial<Account>;
+  user?: Partial<Account>;
   position?: TicketPosition;
   qrCode?: string;
   code?: string;
   matchs?: Match[];
   isDeleted: boolean;
   tournoi?: any;
+  organization?: any;
 }

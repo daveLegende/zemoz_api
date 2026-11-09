@@ -29,9 +29,18 @@ export abstract class TournoiCouponFactory {
 
   static getCoupon(coupon: TournoiCoupon): TournoiCoupon {
     if (coupon) {
+      const user = coupon.user
+        ? {
+            id: coupon.user.id,
+            firstname: coupon.user.firstname,
+            lastname: coupon.user.lastname,
+            email: coupon.user.email,
+            phone: coupon.user.phone,
+          }
+        : undefined;
       return {
         id: coupon.id,
-        user: coupon.user,
+        user,
         totalOdds: coupon.totalOdds,
         gains: coupon.gains,
         amount: coupon.amount,
@@ -40,6 +49,7 @@ export abstract class TournoiCouponFactory {
         tournoiCouponBets: coupon.tournoiCouponBets,
         isDeleted: coupon.isDeleted,
         tournoi: coupon.tournoi,
+        organization: coupon.tournoi?.organization,
         createdAt: coupon.createdAt,
         updatedAt: coupon.updatedAt,
         deletedAt: coupon.deletedAt

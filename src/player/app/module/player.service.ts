@@ -1,4 +1,4 @@
-import { Player, TeamPlayer } from "../../domain";
+import { Player, PlayerTournamentStats, TeamPlayer } from "../../domain";
 import { ICreatePlayerDTO, ICreateTeamPlayerDTO, IUpdatePlayerDTO, IUpdateTeamPlayerDTO } from "../dto";
 import { Express } from 'express';
 
@@ -12,6 +12,8 @@ export abstract class IPlayerService {
   abstract fetchOne(id: string): Promise<Player>;
 
   abstract fetchByTournoi(tournoiId: string): Promise<TeamPlayer[]>;
+
+  abstract fetchTournamentStats(tournoiId: string): Promise<PlayerTournamentStats[]>;
 
   abstract fetchPlayerHistory(playerId: string): Promise<TeamPlayer[]>;
 

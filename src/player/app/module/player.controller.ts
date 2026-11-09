@@ -25,7 +25,10 @@ export abstract class IPlayerController {
 
   abstract updateInscription(data: IUpdateTeamPlayerDTO): Promise<TeamPlayer>;
 
-  abstract setState(param: IIDParamDTO): Promise<boolean>;
+  abstract setState(
+    param: IIDParamDTO,
+    request: { account: { id: string; platformRole: string } },
+  ): Promise<boolean>;
 
   abstract remove(param: IIDParamDTO): Promise<boolean>;
 

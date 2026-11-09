@@ -11,4 +11,5 @@ export class MatchEvent extends ITimestamp{
     equipe: Team;
     joueur: Player;
     minute: number;
+    tournamentTeamId?: string;
 }

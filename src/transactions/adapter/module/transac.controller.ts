@@ -7,6 +7,7 @@ import {
   Param,
   Query,
   Delete,
+  Req,
   UseGuards,
   UseInterceptors,
   UploadedFile,
@@ -90,7 +91,9 @@ export class TransactionController implements ITransactionController {
   // @ApiResponse({ type: DocUserOutputDTO })
   async create(
     @Body() data: TransactionAccountDto,
+    @Req() request: any,
   ): Promise<Transaction> {
+    data.admin = request.account.id;
     const transaction = await this.transactionService.add(data);
     if (transaction) return TransactionFactory.getTransaction(transaction);
   }

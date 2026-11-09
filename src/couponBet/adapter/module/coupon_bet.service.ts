@@ -14,6 +14,8 @@ import { ICouponRepository } from '../../../coupon/domain/data.abstract';
 import { ICouponBetService } from '../../../couponBet/app/module';
 import { IMatchRepository } from '../../../match/domain';
 import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_shared/domain/pagination';
+import { CouponBetEntity } from '../../../couponBet/framework/schema/coupon_bet.entity';
+import { FindOptionsWhere } from 'typeorm';
 
 @Injectable()
 export class CouponBetService implements ICouponBetService {
@@ -41,6 +43,27 @@ export class CouponBetService implements ICouponBetService {
     return await paginateQuery(this.couponBetsRepository.couponBets, query, {
       where,
       relations: { bet: true, coupon: true },
+    });
+  }
+
+  async fetchByOrganization(
+    organizationId: string,
+    query?: PaginationQuery,
+  ): Promise<PaginatedResult<CouponBet>> {
+    const where: FindOptionsWhere<CouponBetEntity> = {
+      coupon: { tournoi: { organization: { id: organizationId } } },
+    };
+    if (query?.tournoiId) {
+      where.coupon = {
+        tournoi: {
+          id: query.tournoiId,
+          organization: { id: organizationId },
+        },
+      };
+    }
+    return paginateQuery(this.couponBetsRepository.couponBets, query, {
+      where,
+      relations: { bet: true, coupon: { tournoi: { organization: true } } },
     });
   }
 

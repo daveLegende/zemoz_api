@@ -59,6 +59,7 @@ export class TournoiCouponService implements ITournoiCouponService {
       where,
       relations: {
         user: true,
+        tournoi: { organization: true },
         tournoiCouponBets: {
           bet: { match: true, competition: true },
         },
@@ -93,6 +94,7 @@ export class TournoiCouponService implements ITournoiCouponService {
       where: { id, ...(accountId && { user: { id: accountId } }) },
       relations: {
         user: true,
+        tournoi: { organization: true },
         tournoiCouponBets: { bet: { match: true, competition: true } },
       },
     });
@@ -104,6 +106,11 @@ export class TournoiCouponService implements ITournoiCouponService {
   async search(data: Partial<TournoiCoupon>, accountId?: string): Promise<TournoiCoupon> {
     return await this.tournoiCouponsRepository.tournoiCoupons.findOne({
       where: { ...data, ...(accountId && { user: { id: accountId } }) },
+      relations: {
+        user: true,
+        tournoi: { organization: true },
+        tournoiCouponBets: { bet: { match: true, competition: true } },
+      },
     });
   }
 
@@ -239,6 +246,7 @@ export class TournoiCouponService implements ITournoiCouponService {
       where: { etat: TournoiCouponState.PENDING },
       relations: {
         user: true,
+        tournoi: { organization: true },
         tournoiCouponBets: {
           bet: { match: true, competition: true },
         },

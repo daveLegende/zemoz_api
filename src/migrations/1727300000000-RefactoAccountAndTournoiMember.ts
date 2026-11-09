@@ -71,21 +71,43 @@ export class RefactoAccountAndTournoiMember1727300000000 implements MigrationInt
         ) THEN
           ALTER TABLE "tournoi_member"
           ADD CONSTRAINT "FK_tournoi_member_account"
-          FOREIGN KEY ("tournoi_id") REFERENCES "accounts"("id") ON DELETE CASCADE;
+          FOREIGN KEY ("account_id") REFERENCES "accounts"("id") ON DELETE CASCADE;
         END IF;
 
         -- 4. Backfill des admins vers accounts
-        IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'admins') THEN
+        IF EXISTS (
+          SELECT 1
+          FROM information_schema.columns
+          WHERE table_schema = current_schema()
+            AND table_name = 'admins'
+            AND column_name IN (
+              'id', 'firstname', 'lastname', 'email', 'phone', 'password',
+              'is_super_admin', 'created_at', 'updated_at'
+            )
+          GROUP BY table_name
+          HAVING count(DISTINCT column_name) = 9
+        ) AND EXISTS (
+          SELECT 1
+          FROM information_schema.columns
+          WHERE table_schema = current_schema()
+            AND table_name = 'accounts'
+            AND column_name IN (
+              'id', 'firstname', 'lastname', 'email', 'phone', 'password',
+              'platform_role', 'created_at', 'updated_at'
+            )
+          GROUP BY table_name
+          HAVING count(DISTINCT column_name) = 9
+        ) THEN
           INSERT INTO "accounts" ("id", "firstname", "lastname", "email", "phone", "password", "platform_role", "created_at", "updated_at")
-          SELECT 
-            a."id", 
-            COALESCE(a."firstname", ''), 
-            COALESCE(a."lastname", ''), 
-            a."email", 
-            a."phone", 
-            a."password", 
+          SELECT
+            a."id",
+            COALESCE(a."firstname", ''),
+            COALESCE(a."lastname", ''),
+            a."email",
+            a."phone",
+            a."password",
             CASE WHEN a."is_super_admin" IS TRUE THEN 'SUPER_ADMIN' ELSE 'USER' END,
-            COALESCE(a."created_at", now()), 
+            COALESCE(a."created_at", now()),
             COALESCE(a."updated_at", now())
           FROM "admins" a
           ON CONFLICT ("id") DO NOTHING;
@@ -94,6 +116,11 @@ export class RefactoAccountAndTournoiMember1727300000000 implements MigrationInt
           SELECT a."id", a."id", 'admins'
           FROM "admins" a
           ON CONFLICT ("legacy_id") DO NOTHING;
+        ELSIF EXISTS (
+          SELECT 1 FROM information_schema.tables
+          WHERE table_schema = current_schema() AND table_name = 'admins'
+        ) THEN
+          RAISE NOTICE 'Legacy admins kept unchanged: required account fields are unavailable';
         END IF;
 
         -- 5. Backfill des users vers accounts
@@ -124,7 +151,12 @@ export class RefactoAccountAndTournoiMember1727300000000 implements MigrationInt
         END IF;
 
         -- 6. Mise à jour de organization_member : ajout account_id
-        IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'organization_member') THEN
+        IF EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = current_schema()
+            AND table_name = 'organization_member'
+            AND column_name = 'admin_id'
+        ) THEN
           ALTER TABLE "organization_member" ADD COLUMN IF NOT EXISTS "account_id" uuid;
           UPDATE "organization_member" om
           SET "account_id" = m."account_id"
@@ -133,7 +165,12 @@ export class RefactoAccountAndTournoiMember1727300000000 implements MigrationInt
         END IF;
 
         -- 7. Mise à jour de transactions : ajout account_id
-        IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'transactions') THEN
+        IF EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = current_schema()
+            AND table_name = 'transactions'
+            AND column_name = 'user_id'
+        ) THEN
           ALTER TABLE "transactions" ADD COLUMN IF NOT EXISTS "account_id" uuid;
           UPDATE "transactions" t
           SET "account_id" = m."account_id"
@@ -142,7 +179,12 @@ export class RefactoAccountAndTournoiMember1727300000000 implements MigrationInt
         END IF;
 
         -- 8. Mise à jour de coupons : ajout account_id
-        IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'coupons') THEN
+        IF EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = current_schema()
+            AND table_name = 'coupons'
+            AND column_name = 'user_id'
+        ) THEN
           ALTER TABLE "coupons" ADD COLUMN IF NOT EXISTS "account_id" uuid;
           UPDATE "coupons" c
           SET "account_id" = m."account_id"
@@ -151,7 +193,12 @@ export class RefactoAccountAndTournoiMember1727300000000 implements MigrationInt
         END IF;
 
         -- 9. Mise à jour de tickets : ajout account_id
-        IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'tickets') THEN
+        IF EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = current_schema()
+            AND table_name = 'tickets'
+            AND column_name = 'user_id'
+        ) THEN
           ALTER TABLE "tickets" ADD COLUMN IF NOT EXISTS "account_id" uuid;
           UPDATE "tickets" tk
           SET "account_id" = m."account_id"
@@ -160,7 +207,12 @@ export class RefactoAccountAndTournoiMember1727300000000 implements MigrationInt
         END IF;
 
         -- 10. Mise à jour de pronostics : ajout account_id
-        IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'pronostics') THEN
+        IF EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = current_schema()
+            AND table_name = 'pronostics'
+            AND column_name = 'user_id'
+        ) THEN
           ALTER TABLE "pronostics" ADD COLUMN IF NOT EXISTS "account_id" uuid;
           UPDATE "pronostics" p
           SET "account_id" = m."account_id"
@@ -169,7 +221,12 @@ export class RefactoAccountAndTournoiMember1727300000000 implements MigrationInt
         END IF;
 
         -- 11. Mise à jour de paris : ajout account_id
-        IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'paris') THEN
+        IF EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = current_schema()
+            AND table_name = 'paris'
+            AND column_name = 'user_id'
+        ) THEN
           ALTER TABLE "paris" ADD COLUMN IF NOT EXISTS "account_id" uuid;
           UPDATE "paris" pr
           SET "account_id" = m."account_id"
@@ -178,7 +235,12 @@ export class RefactoAccountAndTournoiMember1727300000000 implements MigrationInt
         END IF;
 
         -- 12. Mise à jour de mvps : ajout account_id
-        IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'mvps') THEN
+        IF EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = current_schema()
+            AND table_name = 'mvps'
+            AND column_name = 'user_id'
+        ) THEN
           ALTER TABLE "mvps" ADD COLUMN IF NOT EXISTS "account_id" uuid;
           UPDATE "mvps" mvp
           SET "account_id" = m."account_id"

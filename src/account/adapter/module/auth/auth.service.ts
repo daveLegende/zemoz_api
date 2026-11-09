@@ -294,9 +294,14 @@ export class AuthService {
     return account;
   }
 
-  async login(account: Account): Promise<{ accessToken: string; refreshToken: string; account: Account }> {
+  async login(account: Account): Promise<{
+    accessToken: string;
+    refreshToken: string;
+    account: Omit<Account, 'password'>;
+  }> {
     const { accessToken, refreshToken } = this.generateTokens(account);
-    return { accessToken, refreshToken, account };
+    const { password: _password, ...safeAccount } = account;
+    return { accessToken, refreshToken, account: safeAccount };
   }
 
   async refreshTokens(refreshToken: string) {

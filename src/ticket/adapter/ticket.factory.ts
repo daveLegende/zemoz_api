@@ -32,17 +32,29 @@ export abstract class TicketFactory {
 
   static getTicket(ticket: Ticket): Ticket {
     if (ticket) {
+      const user = ticket.account
+        ? {
+            id: ticket.account.id,
+            firstname: ticket.account.firstname,
+            lastname: ticket.account.lastname,
+            email: ticket.account.email,
+            phone: ticket.account.phone,
+          }
+        : undefined;
       return {
         id: ticket.id,
         type: ticket.type,
         duree: ticket.duree,
         etat: ticket.etat,
         amount: ticket.amount,
-        account: ticket.account,
+        account: user,
+        user,
         date: ticket.date,
         qrCode: ticket.qrCode,
         code: ticket.code,
         matchs: ticket.matchs,
+        tournoi: ticket.tournoi,
+        organization: ticket.tournoi?.organization,
         isDeleted: ticket.isDeleted,
         createdAt: ticket.createdAt,
         updatedAt: ticket.updatedAt,

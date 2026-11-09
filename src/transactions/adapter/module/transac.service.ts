@@ -26,7 +26,7 @@ import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_share
     async fetchAll(query?: PaginationQuery): Promise<PaginatedResult<Transaction>> {
       try {
         return await paginateQuery(this.transactionRepository.transactions, query, {
-          relations: { account: true },
+          relations: { account: true, processedBy: true },
           order: {
             createdAt: 'ASC',
           },
@@ -41,7 +41,7 @@ import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_share
       try {
         const Transaction = await this.transactionRepository.transactions.findOne({
           where: {id},
-          relations: { account: true }
+          relations: { account: true, processedBy: true }
         });
         if (Transaction) {
           return Transaction;
@@ -55,7 +55,10 @@ import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_share
   
     async search(data: Partial<Transaction>): Promise<Transaction> {
       // const Transaction = new Transaction()
-      return await this.transactionRepository.transactions.findOneBy({ ...data });
+      return await this.transactionRepository.transactions.findOne({
+        where: { ...data },
+        relations: { account: true, processedBy: true },
+      });
     }
   
     async add(data: TransactionAccountDto): Promise<Transaction> {
@@ -82,7 +85,7 @@ import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_share
           userE.solde = asMoney(userE.solde) + (amount - pourcentage);
           data.frais = pourcentage;
           const transac = await this.transactionRepository.transactions.create(
-            await TransactionFactory.create(data, userE as any),
+            await TransactionFactory.create(data, userE, adminE),
           );
           await this.userRepository.users.update(userE);
           return transac;
@@ -91,7 +94,7 @@ import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_share
           userE.solde = asMoney(userE.solde) - amount;
           data.frais = 0;
           const transac = await this.transactionRepository.transactions.create(
-            await TransactionFactory.create(data, userE as any),
+            await TransactionFactory.create(data, userE, adminE),
           );
           await this.userRepository.users.update(userE);
           return transac;

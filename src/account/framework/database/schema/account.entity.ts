@@ -27,8 +27,8 @@ export class AccountEntity extends ATimestamp implements Account {
   @Column({ nullable: true, unique: true })
   email?: string;
 
-  @Column({ unique: true })
-  phone: string;
+  @Column({ nullable: true, unique: true })
+  phone?: string;
 
   @Column({
     type: 'numeric',

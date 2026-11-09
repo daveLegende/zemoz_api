@@ -11,4 +11,13 @@ export class TeamPlayer extends ITimestamp {
   buts: number;
   passes: number;
   statut?: string;
+  joinedAt?: Date;
+  leftAt?: Date;
+}
+
+export interface PlayerTournamentStats {
+  player: Pick<Player, 'id' | 'name' | 'firstName' | 'lastName' | 'licenceNo' | 'photoUrl'>;
+  totalButs: number;
+  totalPasses: number;
+  teams: Array<{ id: string; name: string }>;
 }

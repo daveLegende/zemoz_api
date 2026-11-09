@@ -8,6 +8,15 @@ export class Team extends ITimestamp {
   id: string;
   name: string;
   logo?: string;
+  licenceNo?: string;
+  nameNormalized?: string;
+  city?: string;
+  cityNormalized?: string;
+  logoUrl?: string;
+  captainPlayerId?: string;
+  isActive?: boolean;
+  createdByOrganizationId?: string;
+  createdByUserId?: string;
   coach?: string;
   commune?: string;
   points?: number;

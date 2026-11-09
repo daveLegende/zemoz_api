@@ -17,7 +17,11 @@ export abstract class ITeamController {
 
   abstract update(data: IUpdateTeamDTO, file?: any): Promise<Team>;
 
-  abstract setState(param: IIDParamDTO): Promise<boolean>;
+  abstract setState(
+    param: IIDParamDTO,
+    request: { account: { id: string; platformRole: string } },
+    tournoiId?: string,
+  ): Promise<boolean>;
 
   abstract remove(param: IIDParamDTO): Promise<boolean>;
 }

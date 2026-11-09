@@ -315,7 +315,31 @@ export class MatchService implements IMatchService {
   }
 
   async setState(id: string, tournoiId?: string): Promise<boolean> {
-    return false;
+    try {
+      const where: any = { id };
+      if (tournoiId) where.tournoi = { id: tournoiId };
+
+      const match = await this.matchRepository.matchs.findOne({
+        where,
+        select: { id: true, etat: true },
+      });
+      if (!match) {
+        throw new NotFoundException('Match not found');
+      }
+      if (match.etat === MatchState.TERMINER) {
+        return false;
+      }
+
+      const etat =
+        match.etat === MatchState.EN_COURS
+          ? MatchState.TERMINER
+          : MatchState.EN_COURS;
+      await this.updateState({ id, etat }, tournoiId);
+      return true;
+    } catch (error) {
+      this.logger.error(error.message, 'ERROR::MatchService.setState');
+      throw error;
+    }
   }
 
   async remove(id: string, tournoiId?: string): Promise<boolean> {
@@ -348,8 +372,18 @@ export class MatchService implements IMatchService {
       if (tournoiId) matchWhere.tournoi = { id: tournoiId };
       const match = await this.matchRepository.matchs.findOne({
         where: matchWhere,
-        relations: { home: true, away: true, arbitres: true, events: { joueur: true, equipe: true } }
+        relations: {
+          home: true,
+          away: true,
+          arbitres: true,
+          tournoi: true,
+          events: { joueur: true, equipe: true },
+        }
       });
+
+      if (!match) {
+        throw new NotFoundException('Match not found');
+      }
 
       const home = await this.teamRepository.teams.findOne({
         where: { id: match.home.id },
@@ -375,10 +409,6 @@ export class MatchService implements IMatchService {
       }
 
       const events = new MatchEvent();
-
-      if (!match) {
-        throw new NotFoundException();
-      }
 
       if (eventType === EventType.BUT) {
         inscription.buts += 1;
@@ -434,8 +464,12 @@ export class MatchService implements IMatchService {
         MatchFactory.updateScore(match, data),
       );
 
-      // Émission de l'événement à tous les clients via le Gateway
-      this.matchGateway.server.emit('scoreUpdated', matchUpdated);
+      await this.matchGateway.emitMatchEvent(
+        'scoreUpdated',
+        matchUpdated.id,
+        matchUpdated,
+        matchUpdated.tournoi?.id,
+      );
 
       await this.checkMatchRelatedCoupons(id);
       // Validation des coupons en temps réel
@@ -450,33 +484,49 @@ export class MatchService implements IMatchService {
 
   async updateState(data: UpdateStateDto, tournoiId?: string): Promise<Match> {
     try {
-      const { id } = data;
+      const { id, etat } = data;
 
       const where: any = { id };
       if (tournoiId) where.tournoi = { id: tournoiId };
       const match = await this.matchRepository.matchs.findOne({
         where,
-        relations: { home: true, away: true, arbitres: true, poule: true, events: true },
+        relations: {
+          home: true,
+          away: true,
+          arbitres: true,
+          poule: true,
+          tournoi: true,
+          events: true,
+        },
       });
 
       if (!match) {
         throw new NotFoundException('Match not found');
       }
 
-      const home = await this.teamRepository.teams.findOne({
-        where: { id: match.home.id },
-        relations: { poule: true },
-      });
-
-      const away = await this.teamRepository.teams.findOne({
-        where: { id: match.away.id },
-        relations: { poule: true },
-      });
-
-      if (match.etat === MatchState.A_VENIR) {
+      const currentState = match.etat ?? MatchState.A_VENIR;
+      if (
+        currentState === MatchState.A_VENIR &&
+        etat === MatchState.EN_COURS
+      ) {
         match.etat = MatchState.EN_COURS;
-      } else if (match.etat === MatchState.EN_COURS) {
+      } else if (
+        currentState === MatchState.EN_COURS &&
+        etat === MatchState.TERMINER
+      ) {
         match.etat = MatchState.TERMINER;
+
+        const home = await this.teamRepository.teams.findOne({
+          where: { id: match.home.id },
+          relations: { poule: true },
+        });
+        const away = await this.teamRepository.teams.findOne({
+          where: { id: match.away.id },
+          relations: { poule: true },
+        });
+        if (!home || !away) {
+          throw new NotFoundException('Une équipe du match est introuvable');
+        }
 
         home.butMarques += match.scores.home;
         home.butConcedes += match.scores.away;
@@ -509,6 +559,10 @@ export class MatchService implements IMatchService {
 
         await this.teamRepository.teams.update(home);
         await this.teamRepository.teams.update(away);
+      } else {
+        throw new BadRequestException(
+          `Transition invalide: ${currentState} -> ${etat}`,
+        );
       }
 
       //
@@ -516,7 +570,13 @@ export class MatchService implements IMatchService {
         MatchFactory.updateState(match, data),
       );
 
-      // 
+      await this.matchGateway.emitMatchEvent(
+        'stateUpdated',
+        updatedMatch.id,
+        updatedMatch,
+        updatedMatch.tournoi?.id,
+      );
+
       await this.checkMatchRelatedCoupons(id);
       await this.checkRealTimeCoupons(updatedMatch.id);
 
@@ -535,7 +595,7 @@ export class MatchService implements IMatchService {
       if (tournoiId) where.tournoi = { id: tournoiId };
       const match = await this.matchRepository.matchs.findOne({
         where,
-        relations: { home: true, away: true, arbitres: true, poule: true }
+        relations: { home: true, away: true, arbitres: true, poule: true, tournoi: true }
       });
 
       if (!match) {
@@ -563,25 +623,30 @@ export class MatchService implements IMatchService {
 
       match.halfPauseState = halfPauseState;
 
-      // Si on passe en mi-temps, on peut émettre un événement
-      if (halfPauseState === HalfPauseState.HALF_TIME) {
-        this.matchGateway.server.emit('halfTime', {
-          matchId: match.id,
-          homeScore: match.scores?.home || 0,
-          awayScore: match.scores?.away || 0,
-          timestamp: new Date()
-        });
-      }
-
       const updatedMatch = await this.matchRepository.matchs.update(match);
 
-      // Émission de l'événement de mise à jour
-      this.matchGateway.server.emit('halfTimeStateUpdated', {
-        matchId: match.id,
-        halfPauseState: updatedMatch.halfPauseState,
-        previousState: currentState,
-        timestamp: new Date()
-      });
+      if (halfPauseState === HalfPauseState.HALF_TIME) {
+        await this.matchGateway.emitMatchEvent('halfTime', match.id, {
+          matchId: match.id,
+          tournoiId: match.tournoi?.id,
+          homeScore: match.scores?.home || 0,
+          awayScore: match.scores?.away || 0,
+          timestamp: new Date(),
+        }, match.tournoi?.id);
+      }
+
+      await this.matchGateway.emitMatchEvent(
+        'halfTimeStateUpdated',
+        match.id,
+        {
+          matchId: match.id,
+          tournoiId: match.tournoi?.id,
+          halfPauseState: updatedMatch.halfPauseState,
+          previousState: currentState,
+          timestamp: new Date(),
+        },
+        match.tournoi?.id,
+      );
       await this.checkRealTimeCoupons(match.id);
 
       return updatedMatch;
@@ -606,6 +671,7 @@ export class MatchService implements IMatchService {
         relations: {
           home: true,
           away: true,
+          tournoi: true,
           events: true
         },
       });
@@ -641,6 +707,13 @@ export class MatchService implements IMatchService {
       // Sauvegarder les modifications
       const updatedMatch = await this.matchRepository.matchs.update(match);
 
+      await this.matchGateway.emitMatchEvent(
+        'penaltyScoresUpdated',
+        updatedMatch.id,
+        updatedMatch,
+        updatedMatch.tournoi?.id,
+      );
+
       return updatedMatch;
     } catch (error) {
       this.logger.error(error.message, 'ERROR::MatchService.updatePenaltyScores');
@@ -659,7 +732,7 @@ export class MatchService implements IMatchService {
       if (tournoiId) where.tournoi = { id: tournoiId };
       const match = await this.matchRepository.matchs.findOne({
         where,
-        relations: { home: true, away: true }
+        relations: { home: true, away: true, tournoi: true }
       });
 
       if (!match) {
@@ -673,6 +746,13 @@ export class MatchService implements IMatchService {
       match.isTirAuxButs = true;
 
       const updatedMatch = await this.matchRepository.matchs.update(match);
+
+      await this.matchGateway.emitMatchEvent(
+        'tirAuxButsUpdated',
+        updatedMatch.id,
+        updatedMatch,
+        updatedMatch.tournoi?.id,
+      );
 
       return updatedMatch;
     } catch (error) {
@@ -754,7 +834,7 @@ export class MatchService implements IMatchService {
       }
 
       if (couponBet.coupon) {
-        await this.updateCouponStatus(couponBet.coupon.id);
+        await this.updateCouponStatus(couponBet.coupon.id, matchId);
       }
     }
 
@@ -980,19 +1060,24 @@ export class MatchService implements IMatchService {
 
       // Mettre à jour l'état du coupon parent
       if (couponBet.coupon?.id) {
-        await this.updateCouponStatus(couponBet.coupon.id);
+        await this.updateCouponStatus(
+          couponBet.coupon.id,
+          couponBet.bet?.match?.id,
+        );
       }
 
       // Émettre un événement WebSocket
-      this.matchGateway.server.emit('couponBetWon', {
+      const matchId = couponBet.bet?.match?.id;
+      await this.matchGateway.emitMatchEvent('couponBetWon', matchId, {
         couponBetId: couponBet.id,
         couponId: couponBet.coupon?.id,
         betId: couponBet.bet?.id,
-        matchId: couponBet.bet?.match?.id,
+        matchId,
+        tournoiId: couponBet.bet?.match?.tournoi?.id,
         selectedOption,
         odds,
         timestamp: new Date()
-      });
+      }, couponBet.bet?.match?.tournoi?.id);
 
     } catch (error) {
       this.logger.error(
@@ -1031,18 +1116,23 @@ export class MatchService implements IMatchService {
 
       // Mettre à jour l'état du coupon parent
       if (couponBet.coupon?.id) {
-        await this.updateCouponStatus(couponBet.coupon.id);
+        await this.updateCouponStatus(
+          couponBet.coupon.id,
+          couponBet.bet?.match?.id,
+        );
       }
 
       // Émettre un événement WebSocket
-      this.matchGateway.server.emit('couponBetLost', {
+      const matchId = couponBet.bet?.match?.id;
+      await this.matchGateway.emitMatchEvent('couponBetLost', matchId, {
         couponBetId: couponBet.id,
         couponId: couponBet.coupon?.id,
         betId: couponBet.bet?.id,
-        matchId: couponBet.bet?.match?.id,
+        matchId,
+        tournoiId: couponBet.bet?.match?.tournoi?.id,
         selectedOption,
         timestamp: new Date()
-      });
+      }, couponBet.bet?.match?.tournoi?.id);
 
     } catch (error) {
       this.logger.error(
@@ -1156,14 +1246,14 @@ export class MatchService implements IMatchService {
   // }
 
 
-  private async updateCouponStatus(couponId: string): Promise<void> {
+  private async updateCouponStatus(couponId: string, matchId?: string): Promise<void> {
     try {
       this.logger.log(`--- updateCouponStatus pour coupon ${couponId} ---`);
 
       const coupon = await this.couponRepository.coupons.findOne({
         where: { id: couponId },
         relations: {
-          couponBets: { bet: { match: true } },
+          couponBets: { bet: { match: { tournoi: true } } },
           account: true
         }
       });
@@ -1236,13 +1326,18 @@ export class MatchService implements IMatchService {
 
         await this.couponRepository.coupons.update(coupon);
 
-        this.matchGateway.server.emit('couponStatusUpdated', {
+        const eventMatch =
+          couponBets.find((couponBet) => couponBet.bet?.match?.id)?.bet?.match;
+        const eventMatchId = matchId ?? eventMatch?.id;
+        await this.matchGateway.emitMatchEvent('couponStatusUpdated', eventMatchId, {
           couponId: coupon.id,
           userId: (coupon as any).account?.id ?? (coupon as any).user?.id,
+          matchId: eventMatchId,
+          tournoiId: eventMatch?.tournoi?.id,
           newState: newCouponState,
           gains: coupon.gains,
           timestamp: new Date()
-        });
+        }, eventMatch?.tournoi?.id);
 
         // ✅ CORRECTION: Paiement si le coupon est gagnant ET non payé
         if (newCouponState === CouponState.WIN && !coupon.isPaid) {
@@ -1387,7 +1482,7 @@ export class MatchService implements IMatchService {
 
       // Mettre à jour chaque coupon
       for (const [couponId] of couponMap) {
-        await this.updateCouponStatus(couponId);
+        await this.updateCouponStatus(couponId, matchId);
       }
 
     } catch (error) {

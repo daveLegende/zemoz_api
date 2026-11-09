@@ -1,0 +1,103 @@
+Tu es un développeur senior NestJS + PostgreSQL. Tu travailles sur le backend de Petitpoto.pro, une plateforme multi-tournois de football (plusieurs organisations créent des tournois ; un super admin gère la plateforme).
+
+# ÉTAPE 0 : INSPECTION (obligatoire, avant d'écrire du code)
+Explore le projet et note : l'ORM utilisé (TypeORM/Prisma/autre), la structure des modules, les entités existantes (User, Organization, Tournament, Team, Player, Match, etc.), le système d'auth et de rôles (guards, decorators), la gestion des migrations, les conventions de nommage et de DTO/validation.
+Adapte TOUT ce qui suit à ces conventions. Ne casse pas les endpoints existants : si une entité existante (Team, Player) diffère du modèle cible, écris une migration qui transforme les données existantes (pas de perte), et liste les changements cassants à la fin.
+
+# OBJECTIF
+Passer d'équipes/joueurs liés à un tournoi à des équipes et joueurs GLOBAUX identifiés par une licence unique, avec participation aux tournois séparée de l'identité.
+
+# MODÈLE DE DONNÉES CIBLE
+Extension PostgreSQL : pg_trgm. Séquences : player_licence_seq (départ 100000), team_licence_seq (départ 1000).
+
+1. teams (globale, SANS tournament_id ni statut d'inscription)
+   id UUID, licence_no TEXT UNIQUE (format EQ-<n><chiffre Luhn>), name, name_normalized, city, city_normalized, logo_url, captain_player_id (FK players, nullable), is_active BOOL (suspension plateforme), created_at.
+   UNIQUE (name_normalized, city_normalized). Index GIN trigram sur name_normalized.
+   Normalisation : minuscules, sans accents, espaces multiples réduits, trim.
+
+2. players (global)
+   id UUID, licence_no TEXT UNIQUE (format PP-<n><chiffre Luhn>), user_id UUID UNIQUE nullable (FK users), first_name, last_name, birth_date, phone, photo_url, position, is_suspended BOOL, merged_into UUID nullable (FK players), needs_review BOOL default false, created_at.
+   Index sur (lower(last_name), lower(first_name), birth_date) et sur phone.
+   Le numéro de licence est généré côté serveur, immuable, jamais saisi par le client.
+
+3. team_players (effectif permanent) : team_id, player_id, joined_at, left_at, PK (team_id, player_id). Un joueur peut appartenir à plusieurs équipes globalement.
+
+4. team_staff : team_id, user_id, role ('manager'|'coach'), PK (team_id, user_id).
+
+5. registration_requests (formulaire de nouvelle équipe)
+   id, tournament_id, payload JSONB, contact_phone, status ('pending'|'approved'|'rejected'|'needs_info'), review_note, reviewed_by, reviewed_at, created_team_id, created_at.
+
+6. tournament_teams (participation, le statut est ICI)
+   id, tournament_id, team_id, status ('pending'|'approved'|'rejected'|'withdrawn'), decided_by, decided_at, created_at. UNIQUE (tournament_id, team_id).
+
+7. tournament_rosters (effectif pour CE tournoi)
+   id, tournament_team_id, tournament_id (dénormalisé), player_id, jersey_number, kind ('regular'|'transfer'|'loan'), loan_until, joined_at, left_at.
+   Index unique partiel (tournament_id, player_id) WHERE left_at IS NULL : un joueur ne peut être actif que dans UNE équipe par tournoi.
+   Index unique partiel (tournament_team_id, jersey_number) WHERE left_at IS NULL.
+   Ajoute une vérification (contrainte composite ou check applicatif) que tournament_team.tournament_id = tournament_rosters.tournament_id.
+
+8. tournaments : ajouter min_players (défaut 7), max_players (défaut 20), allow_transfers BOOL (défaut true), transfer_window_start, transfer_window_end, registrations_open BOOL (défaut true).
+
+9. player_transfers : id, tournament_id, player_id, from_tournament_team_id, to_tournament_team_id, type ('transfer'|'loan'), loan_until, status ('pending'|'approved'|'rejected'|'completed'), requested_by, approved_by, created_at.
+
+10. match_events (buts, cartons, etc.) : doit contenir player_id ET tournament_team_id (l'équipe du joueur au moment du match). Migre l'existant si nécessaire.
+
+# GÉNÉRATION DES LICENCES
+Service LicenceService : nextval de la séquence + chiffre de contrôle Luhn. Fournir aussi isValidLicence(str) (format + Luhn). Générer dans la même transaction que la création de l'entité.
+
+# FLUX 1 : NOUVELLE ÉQUIPE VIA FORMULAIRE DYNAMIQUE
+Endpoint public (avec rate limiting) : POST /public/tournaments/:id/registration-requests
+Le formulaire contient : nom de l'équipe, ville/quartier, logo (optionnel), coach (nom, téléphone), capitaine (référence à un joueur de la liste), contact_phone, et une liste dynamique de joueurs. Pour CHAQUE joueur de la liste :
+ - question « A-t-il déjà une licence Petitpoto.pro ? »
+ - OUI : le champ licence_no est obligatoire ; seul ce champ est requis.
+ - NON : champs requis first_name, last_name, birth_date ; optionnels phone, photo, position.
+Validation à la soumission :
+ - licence fournie : format + Luhn valides, joueur existant, non suspendu, non fusionné (suivre merged_into), pas en doublon dans la liste. Sinon erreur claire par joueur (index de ligne).
+ - pas de licence : vérifier que le joueur n'est pas un doublon dans la même liste.
+ - nombre de joueurs entre min_players et max_players du tournoi ; tournoi avec registrations_open = true.
+ - nom d'équipe : calculer les équipes proches (similarity(name_normalized, $1) > 0.5, avec la ville) et les stocker dans le payload (champ suspects) pour la revue.
+Réponse : id de la demande + statut pending.
+
+Endpoints super admin :
+ - GET /admin/registration-requests (filtres statut, tournoi), GET /admin/registration-requests/:id : renvoie la demande + équipes proches + pour chaque joueur sans licence, les joueurs suspects existants (même nom+prénom+date de naissance, ou même téléphone, ou similarité de nom).
+ - POST /admin/registration-requests/:id/approve : body optionnel permettant, par joueur sans licence, de choisir « rattacher à la licence existante X » au lieu de créer, et pour l'équipe « rattacher à l'équipe existante Y » au lieu d'en créer une.
+ - POST /admin/registration-requests/:id/reject et /needs-info (avec review_note).
+L'approbation s'exécute dans UNE transaction : crée l'équipe (ou rattache), crée les joueurs sans licence (needs_review = true si un suspect existait et que l'admin n'a pas tranché), génère les licences, crée team_players, définit le capitaine, crée/relie les comptes staff (coach/manager) si nécessaire, crée tournament_teams (status pending) et les lignes tournament_rosters, met à jour la demande (created_team_id, reviewed_by, reviewed_at). Après commit, émettre un événement (pour l'envoi SMS/WhatsApp des licences : prévoir une interface NotificationService avec une implémentation vide).
+Toute nouvelle personne dont le nom existe déjà en base est marquée needs_review = true : l'admin OU l'organisateur du tournoi concerné peut ensuite vérifier (endpoint PATCH /players/:id/review { resolved: true } ou fusion).
+
+# FLUX 2 : ÉQUIPE EXISTANTE, NOUVEAU TOURNOI
+Rôle requis : staff de l'équipe (team_staff).
+ - GET /me/teams : mes équipes avec leur effectif.
+ - POST /tournaments/:id/participations { teamId, playerIds[] } : crée tournament_teams (pending) + tournament_rosters. Vérifie : registrations_open, équipe active, joueurs appartenant à l'effectif (team_players actifs), non suspendus, effectif entre min et max, aucun joueur déjà actif dans une autre équipe de ce tournoi (renvoie 409 avec le nom de l'équipe concernée), numéros de maillot uniques.
+ - Organisateur (rôle sur l'organisation du tournoi) : PATCH /organizations/:orgId/tournaments/:id/participations/:ptId { status: approved|rejected, reason }.
+ - Ajout d'un joueur à une équipe existante : POST /teams/:id/players { licenceNo } crée une invitation que le joueur confirme (ou validation admin tant que les comptes joueurs ne sont pas en place) ; ou { newPlayer: {...} } qui passe par une demande validée par l'admin.
+
+# FLUX 3 : TRANSFERTS ET PRÊTS DANS UN TOURNOI
+ - POST /tournaments/:id/transfers { playerId, toTournamentTeamId, type, loanUntil? } : vérifie allow_transfers, fenêtre de transfert, effectif minimum conservé dans l'équipe de départ, effectif maximum de l'équipe d'arrivée.
+ - Approbation par l'organisateur (accord des deux équipes si possible). Dans une transaction : ferme la ligne de tournament_rosters d'origine (left_at), ouvre une ligne dans l'équipe d'arrivée (kind = transfer|loan), passe le transfert en completed.
+ - Prêt : tâche planifiée (@nestjs/schedule, quotidienne) qui, à loan_until, renvoie le joueur dans son équipe d'origine par l'opération inverse.
+
+# DOUBLONS ET FUSION
+ - GET /admin/players/duplicates : groupes de suspects (même nom+prénom+date de naissance, même téléphone).
+ - POST /admin/players/merge { keepId, mergeId } : transaction qui réaffecte team_players, tournament_rosters et match_events de mergeId vers keepId, renseigne merged_into, gère les conflits (si les deux sont actifs dans le même tournoi, refuser avec message).
+ - Recherche par licence : GET /players/lookup?licence=PP-... renvoie le MINIMUM (prénom, initiale du nom, photo, licence), jamais téléphone ni date de naissance complète. Rate limiting strict pour empêcher le balayage des licences.
+
+# PERMISSIONS
+ - super admin : tout.
+ - organisateur : uniquement les tournois de son organisation (voir/décider les participations, transferts, revue des joueurs marqués needs_review de ses tournois).
+ - staff d'équipe : uniquement ses équipes.
+ - public : uniquement l'endpoint de soumission du formulaire (limité en débit).
+Réutilise les guards existants ; ajoute-en si besoin (TeamStaffGuard, OrganizationRoleGuard).
+
+# MIGRATION DES DONNÉES EXISTANTES
+Si des équipes/joueurs existent déjà par tournoi : transforme chaque équipe existante en équipe globale + tournament_teams, chaque joueur en joueur global + tournament_rosters, génère les licences manquantes, dédoublonne uniquement ce qui est certain (même nom + date de naissance) et marque le reste needs_review. Migration réversible si possible, testée sur une copie de la base.
+
+# LIVRABLES
+1. Plan de changements (liste des fichiers créés/modifiés) avant de coder.
+2. Migrations, entités, DTO avec validation (class-validator), services, contrôleurs, guards.
+3. Tests : génération/validation Luhn, contrainte « un joueur = une équipe active par tournoi », approbation transactionnelle (rollback en cas d'erreur), flux transfert/prêt, fusion de doublons.
+4. Documentation Swagger des nouveaux endpoints.
+5. Résumé final : changements cassants, points à vérifier côté front (Angular/React/Flutter), décisions que tu as dû prendre.
+
+# CONTRAINTES
+Réponses d'erreur en français et cohérentes avec l'existant. Pas de logique de rôle codée en dur dans les contrôleurs. Toutes les écritures multi-tables dans des transactions. Si un point est ambigu, choisis la solution la plus simple et note-la dans le résumé final au lieu de t'arrêter.

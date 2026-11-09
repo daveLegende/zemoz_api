@@ -36,4 +36,16 @@ export class DocPlayerOutputDTO {
 
     @ApiProperty({ type: String, format: 'binary', name: 'avatar' })
     avatar?: string;
+
+    @ApiProperty({ type: String, name: 'licenceNo', required: false })
+    licenceNo?: string;
+
+    @ApiProperty({ type: String, name: 'firstName', required: false })
+    firstName?: string;
+
+    @ApiProperty({ type: String, name: 'lastName', required: false })
+    lastName?: string;
+
+    @ApiProperty({ type: String, name: 'photoUrl', required: false })
+    photoUrl?: string;
 }

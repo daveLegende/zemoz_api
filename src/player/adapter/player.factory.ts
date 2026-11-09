@@ -36,6 +36,11 @@ export abstract class PlayerFactory {
         age: player.age,
         phone: player.phone,
         avatar: player.avatar,
+        licenceNo: player.licenceNo,
+        firstName: player.firstName,
+        lastName: player.lastName,
+        photoUrl: player.photoUrl,
+        position: player.position,
         inscriptions: withInscriptions
           ? player.inscriptions?.map((inscription) => ({
               id: inscription.id,

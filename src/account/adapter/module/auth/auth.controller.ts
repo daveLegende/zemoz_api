@@ -14,7 +14,11 @@ export class AuthController {
   }
 
   @Post('login')
-  async login(@Body() loginDto: SigninAccountDTO): Promise<{ accessToken: string; refreshToken: string; account: Account }> {
+  async login(@Body() loginDto: SigninAccountDTO): Promise<{
+    accessToken: string;
+    refreshToken: string;
+    account: Omit<Account, 'password'>;
+  }> {
     const identifier = loginDto.identifier || loginDto.email || loginDto.phone;
     if (!identifier) {
       throw new BadRequestException('Identifier (email or phone) is required');

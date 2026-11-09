@@ -1,12 +1,17 @@
 import { Team } from "../../team/domain";
-import { Arbitre } from "../../arbitre/domain";
 import { MatchEvent } from "../domain";
 import { ICreateMatchEventDTO, IUpdateMatchEventDTO } from "../app/dto";
 import { Player } from "../../player/domain";
 import { Match } from "../../match/domain";
 
 export abstract class MatchEventFactory {
-  static async create(data: ICreateMatchEventDTO, equipe: Team, joueur: Player, match: Match): Promise<MatchEvent> {
+  static async create(
+    data: ICreateMatchEventDTO,
+    equipe: Team,
+    joueur: Player,
+    match: Match,
+    tournamentTeamId?: string,
+  ): Promise<MatchEvent> {
     const events = new MatchEvent();
     
     events.match = match;
@@ -14,6 +19,7 @@ export abstract class MatchEventFactory {
     events.equipe = equipe;
     events.joueur = joueur;
     events.minute = data.minute;
+    events.tournamentTeamId = tournamentTeamId;
     
     return events;
   }
@@ -38,6 +44,7 @@ export abstract class MatchEventFactory {
         equipe: events.equipe,
         joueur: events.joueur,
         minute: events.minute,
+        tournamentTeamId: events.tournamentTeamId,
         createdAt: events.createdAt,
         updatedAt: events.updatedAt,
         deletedAt: events.deletedAt

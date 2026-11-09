@@ -140,6 +140,18 @@ export class UpdateMatchDTO extends PartialType(MatchAccoutDTO) {
 
 
 export class UpdateHalfTimeDto {
+  @ApiProperty({
+    type: String,
+    description: 'ID du match',
+  })
+  @IsString()
+  @IsUUID()
   id: string;
+
+  @ApiProperty({
+    description: "État de la mi-temps",
+    enum: HalfPauseState,
+  })
+  @IsEnum(HalfPauseState)
   halfPauseState: HalfPauseState;
 }
