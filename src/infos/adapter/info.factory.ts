@@ -8,6 +8,7 @@ export abstract class InfoFactory {
         info.image = data.image;
         info.title = data.title;
         info.desc = data.desc;
+        info.tournoi = { id: data.tournoiId };
 
         return info;
     }
@@ -34,6 +35,7 @@ export abstract class InfoFactory {
             image: info.image,
             title: info.title,
             desc: info.desc,
+            tournoiId: info.tournoiId ?? info.tournoi?.id,
             createdAt: info.createdAt,
             updatedAt: info.updatedAt,
             deletedAt: info.deletedAt

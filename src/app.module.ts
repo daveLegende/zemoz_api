@@ -40,6 +40,7 @@ import { TournoiCouponBetModule } from './tournoiCouponBet/adapter/module';
 import { MVPModule } from './mvp/adapter/module';
 import { OrganizationModule } from './organization/adapter/module/organization.module';
 import { OrganizationAccountModule } from './organizationAccount/adapter/module/organization_account.module';
+import { TournamentPlanningModule } from './competition/planning/planning.module';
 
 @Module({
   imports: [
@@ -53,6 +54,7 @@ import { OrganizationAccountModule } from './organizationAccount/adapter/module/
     // AdminAuthModule,
     OrganizationModule,
     OrganizationAccountModule,
+    TournamentPlanningModule,
     PlayerModule, 
     TeamModule,
     PouleModule,

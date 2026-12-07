@@ -7,7 +7,7 @@ export interface ICreateBetDTO {
 
   odds: OddsDto;
 
-  match?: string;
+  matchId?: string;
 
   competitionId?: string;
 

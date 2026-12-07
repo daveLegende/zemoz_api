@@ -115,6 +115,22 @@ export class TournoiCouponController implements ITournoiCouponController {
   }
 
 
+  @Get('mine')
+  @ApiOperation({ summary: 'Coupons tournoi de l’utilisateur connecté' })
+  async mine(
+    @Req() req: any,
+    @Query() query?: TournoiScopedQueryDTO,
+  ): Promise<PaginatedResult<TournoiCoupon>> {
+    const coupons = await this.tournoiCouponService.fetchAll(
+      query,
+      req.account.id,
+    );
+    return mapPaginated(coupons, (coupon) =>
+      TournoiCouponFactory.getCoupon(coupon),
+    );
+  }
+
+
   @Get('search')
   async search(@Query() param: TournoiCoupon, @Req() req?: any): Promise<TournoiCoupon> {
     if (param) {

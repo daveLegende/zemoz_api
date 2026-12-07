@@ -1,5 +1,6 @@
 import {
     ConflictException,
+    Inject,
     Injectable,
     Logger,
     NotFoundException,
@@ -8,13 +9,18 @@ import { ITournoiService } from '../../app/module';
 import { ITournoiRepository, Tournoi } from '../../domain';
 import { TournoiAccoutDTO, UpdateTournoiDTO } from '../dto';
 import { TournoiFactory } from '../tournoi.factory';
-import { IPlayerRepository } from '../../../player/domain';
+import { IFileStorage } from '../../../shared/domain/file-storage.interface';
+import { Express } from 'express';
 import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_shared/domain/pagination';
   
 @Injectable()
 export class TournoiService implements ITournoiService {
   private readonly logger = new Logger();
-  constructor(private tournoiRepository: ITournoiRepository) {}
+  constructor(
+    private tournoiRepository: ITournoiRepository,
+    @Inject('IFileStorage')
+    private readonly cloudinaryService: IFileStorage,
+  ) {}
 
   async fetchAll(query?: PaginationQuery): Promise<PaginatedResult<Tournoi>> {
     try {
@@ -49,17 +55,21 @@ export class TournoiService implements ITournoiService {
     return await this.tournoiRepository.tournois.findOneBy({ ...data });
   }
 
-  async add(data: TournoiAccoutDTO): Promise<Tournoi> {
+  async add(
+    data: TournoiAccoutDTO,
+    file?: Express.Multer.File,
+  ): Promise<Tournoi> {
     try {
       const { name, editionName, edition, annee } = data;
       const existed = await this.tournoiRepository.tournois.findOneBy({ name });
       if (existed) throw new ConflictException('Tournoi already exist');
       
-      const tournoi = await this.tournoiRepository.tournois.create(
-        await TournoiFactory.create(data),
-      );
-
-      console.log(tournoi);
+      const logoUrl = file
+        ? await this.cloudinaryService.upload(file, 'tournois')
+        : undefined;
+      const tournoiData = await TournoiFactory.create(data);
+      tournoiData.logo = logoUrl;
+      const tournoi = await this.tournoiRepository.tournois.create(tournoiData);
 
       return tournoi;
     } catch (error) {

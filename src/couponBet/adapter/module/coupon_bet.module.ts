@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { CouponBetService } from './coupon_bet.service';
 import { CouponBetController } from '.';
 import { BetRepositoryModule } from '../../../bet/framework/bet.module.repository';
@@ -23,7 +23,7 @@ import { OrganizationModule } from '../../../organization/adapter/module/organiz
     AuthApiModule,
     AdminRepositoryModule,
     AdminAuthApiModule,
-    OrganizationModule,
+    forwardRef(() => OrganizationModule),
   ],
   controllers: [CouponBetController],
   providers: [{ provide: ICouponBetService, useClass: CouponBetService }],

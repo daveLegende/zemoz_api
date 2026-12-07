@@ -11,13 +11,19 @@ import { AccountRepositoryModule } from '../../../account/framework/database/acc
 import { TournoiMemberEntity } from '../../framework/database/schema/tournoi_member.entity';
 import { TournoiEntity } from '../../framework/database/schema/tournoi.entity';
 import { AccountEntity } from '../../../account/framework/database/schema/account.entity';
+import { CloudinaryModule } from '../../../shared/infrastructure/cloudinary/cloudinary.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([TournoiMemberEntity, TournoiEntity, AccountEntity]),
+    TypeOrmModule.forFeature([
+      TournoiMemberEntity,
+      TournoiEntity,
+      AccountEntity,
+    ]),
     TournoiRepositoryModule,
     PlayerRepositoryModule,
     AccountRepositoryModule,
+    CloudinaryModule,
   ],
   controllers: [TournoiController, TournoiMemberController],
   providers: [

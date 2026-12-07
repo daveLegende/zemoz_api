@@ -5,4 +5,6 @@ export class Info extends ITimestamp {
     image: string;
     title: string;
     desc: string;
+    tournoi?: { id: string };
+    tournoiId?: string;
 }

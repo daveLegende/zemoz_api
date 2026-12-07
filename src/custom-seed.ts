@@ -897,23 +897,16 @@ async function seed() {
   console.log(`   Bets                 : ${exportData.counts.bets}`);
   console.log(`   Coupons              : ${exportData.counts.coupons}`);
   console.log('');
-  console.log('🔐 SUPER ADMIN');
-  console.log(`   email    : ${superAdmin.email}`);
-  console.log(`   password : ${PASSWORDS.superAdmin}`);
+  console.log('🔐 Compte super-administrateur créé');
   console.log('');
-  console.log('🔐 ADMINS ORGANISATIONS');
-  adminAccounts.forEach((account, i) => {
-    console.log(`   ${organizations[i].name}`);
-    console.log(`      email    : ${account.email}`);
-    console.log(`      password : ${PASSWORDS.orgAdmin}`);
-  });
+  console.log(`🔐 Comptes administrateurs d’organisation créés : ${adminAccounts.length}`);
   console.log('');
   console.log(`📄 Dataset : ${path.join(__dirname, 'mock_dataset.json')}`);
 }
 
 seed()
-  .catch((error) => {
-    console.error('❌ Seed échoué :', error);
+  .catch(() => {
+    console.error('❌ Seed échoué');
     process.exitCode = 1;
   })
   .finally(async () => {

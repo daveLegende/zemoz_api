@@ -82,9 +82,9 @@ export class PasswordService {
     // Envoyer l'email
     transporter.sendMail(mailOptions, (error: any, info: { response: any; }) => {
       if (error) {
-        console.error('Erreur lors de l\'envoi de l\'email:', error);
+        console.error('Erreur lors de l’envoi de l’email');
       } else {
-        console.log('Email envoyé:', info.response);
+        console.log('Email envoyé');
       }
     });
   }

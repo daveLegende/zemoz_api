@@ -272,7 +272,7 @@ export class TournoiCouponService implements ITournoiCouponService {
           .getOne();
 
         if (!lockedCoupon) {
-          this.logger.warn(`remove: TournoiCoupon ${id} non trouvé`);
+          this.logger.warn('Coupon tournoi introuvable lors de la suppression');
           return false;
         }
 
@@ -312,7 +312,7 @@ export class TournoiCouponService implements ITournoiCouponService {
 
         lockedCoupon.isDeleted = true;
         await manager.save(lockedCoupon);
-        this.logger.log(`🗑️ TournoiCoupon ${id} marqué comme supprimé (soft delete)`);
+        this.logger.log('Coupon tournoi marqué comme supprimé');
         return true;
       });
     } catch (error) {
@@ -614,7 +614,7 @@ export class TournoiCouponService implements ITournoiCouponService {
                 gains: lockedCoupon.gains,
                 timestamp: new Date()
               });
-              this.logger.log(`📉 Coupon ${lockedCoupon.id} marqué comme PERDU`);
+              this.logger.log('Coupon tournoi marqué comme perdu');
             } 
             else if (!hasPending) {
               lockedCoupon.etat = TournoiCouponState.WIN;
@@ -629,7 +629,7 @@ export class TournoiCouponService implements ITournoiCouponService {
                 gains: lockedCoupon.gains,
                 timestamp: new Date()
               });
-              this.logger.log(`🏆 Coupon ${lockedCoupon.id} marqué comme GAGNÉ`);
+              this.logger.log('Coupon tournoi marqué comme gagné');
             }
             
             processedCount++;
@@ -641,8 +641,8 @@ export class TournoiCouponService implements ITournoiCouponService {
           await this.payoutUser(coupon);
           paidCount++;
         }
-      } catch (error) {
-        this.logger.error(`Erreur lors du traitement du coupon ${coupon.id}: ${error.message}`);
+      } catch {
+        this.logger.error('Erreur lors du traitement d’un coupon tournoi');
         // On continue avec le suivant au lieu de faire échouer toute la requête
       }
     }
@@ -733,7 +733,7 @@ export class TournoiCouponService implements ITournoiCouponService {
           timestamp: new Date(),
         });
 
-        this.logger.log(`✅ Paiement de ${gains} FCFA à l'utilisateur ${user.id} pour le coupon ${lockedCoupon.id}`);
+        this.logger.log('Paiement du coupon tournoi effectué');
       });
     } catch (error) {
       this.logger.error(`❌ Erreur lors du paiement: ${error.message}`);
@@ -752,7 +752,7 @@ export class TournoiCouponService implements ITournoiCouponService {
       .getOne();
 
     if (!organizationAccount) {
-      this.logger.log(`Création automatique du compte de trésorerie pour l'organisation ${organizationId}`);
+      this.logger.log('Création automatique du compte de trésorerie de l’organisation');
       const newAccount = manager.create(OrganizationAccountEntity, {
         organization: { id: organizationId } as any,
         tresorerie: 0,

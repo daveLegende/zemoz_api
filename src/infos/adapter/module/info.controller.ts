@@ -1,5 +1,6 @@
 import {
     Controller,
+    BadRequestException,
     Get,
     Post,
     Body,
@@ -17,6 +18,7 @@ import {
     ApiBody,
     ApiResponse,
     ApiParam,
+    ApiQuery,
     ApiConsumes,
     ApiBearerAuth,
   } from '@nestjs/swagger';
@@ -29,7 +31,8 @@ import { IInfoController, IInfoService } from '../../../infos/app/module';
 import { InfoFactory } from '../info.factory';
 import { Info } from '../../../infos/domain';
 import { DocInfoOutputDto, InfoAccountDto, UpdateInfoDTO } from '../dto';
-import { AdminGuard } from '../../../account/adapter/guard/auth.guard';
+import { AccountGuard } from '../../../account/adapter/guard/account.guard';
+import { InfoOrganizationGuard } from '../guard/info-organization.guard';
 import { PaginationQueryDTO } from '../../../_shared/adapter/dto';
 import { PaginatedResult, mapPaginated } from '../../../_shared/domain/pagination';
   
@@ -82,7 +85,7 @@ import { PaginatedResult, mapPaginated } from '../../../_shared/domain/paginatio
      */
     
     @ApiBearerAuth()
-    @UseGuards(AdminGuard)
+    @UseGuards(AccountGuard, InfoOrganizationGuard)
     @Post()
     // @ApiBearerAuth()
     // @UseGuards(UserGuard)
@@ -96,12 +99,20 @@ import { PaginatedResult, mapPaginated } from '../../../_shared/domain/paginatio
     @ApiOperation({
       summary: 'Create Info',
     })
-    // @ApiBody({ type: RegisterAccoutDTO })
-    // @ApiResponse({ type: DocUserOutputDTO })
+    @ApiBody({ type: InfoAccountDto })
+    @ApiQuery({
+      name: 'tournoiId',
+      required: false,
+      description: 'À fournir pour les requêtes multipart/form-data; également requis dans le corps.',
+    })
     async create(
       @Body() data: InfoAccountDto,
       @UploadedFile() file: Express.Multer.File,
+      @Query('tournoiId') tournoiId?: string,
     ): Promise<Info> {
+      if (tournoiId && tournoiId !== data.tournoiId) {
+        throw new BadRequestException('Le tournoi de la query doit correspondre à celui du corps');
+      }
       const info = await this.infoService.add(data, file);
       if (info) return InfoFactory.getInfo(info);
     }
@@ -110,7 +121,7 @@ import { PaginatedResult, mapPaginated } from '../../../_shared/domain/paginatio
      * @method PATCH
      */
     @ApiBearerAuth()
-    @UseGuards(AdminGuard)
+    @UseGuards(AccountGuard, InfoOrganizationGuard)
     @Patch()
     // @HasPermission(AccessEnum.CAN_UPDATE_USER)
     @UseInterceptors(
@@ -122,11 +133,20 @@ import { PaginatedResult, mapPaginated } from '../../../_shared/domain/paginatio
     @ApiConsumes('multipart/form-data', 'application/json')
     @ApiOperation({ summary: 'Update user account' })
     @ApiBody({ type: UpdateInfoDTO })
+    @ApiQuery({
+      name: 'id',
+      required: false,
+      description: 'À fournir pour les requêtes multipart/form-data; également requis dans le corps.',
+    })
     @ApiResponse({ type: DocInfoOutputDto })
     async update(
       @Body() data: UpdateInfoDTO,
       @UploadedFile() file: Express.Multer.File,
+      @Query('id') infoId?: string,
     ): Promise<Info> {
+      if (infoId && infoId !== data.id) {
+        throw new BadRequestException('L’identifiant de la query doit correspondre à celui du corps');
+      }
       return InfoFactory.getInfo(await this.infoService.edit(data, file));
     }
   
@@ -143,7 +163,7 @@ import { PaginatedResult, mapPaginated } from '../../../_shared/domain/paginatio
      * @method DELETE
      */
     @ApiBearerAuth()
-    @UseGuards(AdminGuard)
+    @UseGuards(AccountGuard, InfoOrganizationGuard)
     @Delete(':id')
     // @HasPermission(AccessEnum.CAN_DELETE_USER)
     @ApiOperation({ summary: 'Remove Account' })

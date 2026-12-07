@@ -6,6 +6,8 @@ export interface ICreateInfoDTO {
   
   desc: string;
 
+  tournoiId: string;
+
 }
 
 export interface IUpdateInfoDTO extends Partial<ICreateInfoDTO> {

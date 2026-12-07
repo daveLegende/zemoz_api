@@ -28,6 +28,7 @@ export abstract class TournoiFactory {
       return {
         id: tournoi.id,
         name: tournoi.name,
+        logo: tournoi.logo,
         editionName: tournoi.editionName,
         edition: tournoi.edition,
         annee: tournoi.annee,

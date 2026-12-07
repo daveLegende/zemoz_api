@@ -45,6 +45,7 @@ import { CompetitionService } from '../../../competition/competition.service';
 import { RequireRole, Roles } from '../../../account/adapter/guard/require-role.decorator';
 import { PlatformRole } from '../../../account/domain/account.enum';
 import { TournoiRole } from '../../../tournoi/domain';
+import { Public } from '../../../_shared/adapter/decorator/custom.decorator';
   
   @ApiTags('players management')
   @ApiBearerAuth()
@@ -89,8 +90,7 @@ import { TournoiRole } from '../../../tournoi/domain';
     }
 
     @Get('tournoi/:tournoiId/stats')
-    @UseGuards(AccountGuard, TournoiGuard)
-    @RequireRole({ tournoiRole: TournoiRole.ADMIN })
+    @Public()
     @ApiOperation({
       summary: 'Statistiques des joueurs d’un tournoi',
       description: 'Classe les joueurs du tournoi par nombre total de buts puis de passes.',

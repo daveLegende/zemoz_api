@@ -15,7 +15,6 @@ export class DocInfoOutputDto {
     
     @ApiProperty({
         type: String,
-        name: 'titre de la Info',
         description: 'exemple Info A',
         uniqueItems: true,
     })
@@ -24,9 +23,16 @@ export class DocInfoOutputDto {
 
     @ApiProperty({
         type: String,
-        name: 'description de la Info',
         description: 'description',
     })
     @IsString()
     desc: string;
+
+    @ApiProperty({
+        type: String,
+        format: 'uuid',
+        description: 'Identifiant du tournoi associé',
+    })
+    @IsString()
+    tournoiId: string;
 }

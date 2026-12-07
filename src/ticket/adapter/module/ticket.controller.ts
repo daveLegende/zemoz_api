@@ -51,6 +51,16 @@ export class TicketController implements ITicketController {
     return mapPaginated(Tickets, (Ticket) => TicketFactory.getTicket(Ticket));
   }
 
+  @Get('mine')
+  @ApiOperation({ summary: 'Tickets de l’utilisateur connecté' })
+  async mine(
+    @Req() req: any,
+    @Query() query?: TournoiScopedQueryDTO,
+  ): Promise<PaginatedResult<Ticket>> {
+    const tickets = await this.ticketService.fetchAll(query, req.account.id);
+    return mapPaginated(tickets, (ticket) => TicketFactory.getTicket(ticket));
+  }
+
   @Get('search')
   async search(@Query() param: Ticket, @Req() req?: any): Promise<Ticket> {
     if (param) {

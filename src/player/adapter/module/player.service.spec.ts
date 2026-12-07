@@ -7,6 +7,8 @@ import { IPlayerRepository, ITeamPlayerRepository, Player, TeamPlayer } from '..
 import { ITeamRepository } from '../../../team/domain';
 import { DataSource } from 'typeorm';
 import { LicenceService } from '../../../competition/licence.service';
+import { PlayerEntity } from '../../framework/database/schema/player.entity';
+import { IFileStorage } from '../../../shared/domain/file-storage.interface';
 
 // ---------------------------------------------------------------------------
 // Helpers : builders de faux objets métier
@@ -96,11 +98,22 @@ describe('PlayerService', () => {
   let teamPlayerRepo: ReturnType<typeof mockTeamPlayerRepo>;
   let teamRepo: ReturnType<typeof mockTeamRepo>;
   let dataSource: ReturnType<typeof mockDataSource>;
+  let cloudinary: jest.Mocked<IFileStorage>;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         { provide: IPlayerService, useClass: PlayerService },
+        {
+          provide: 'IFileStorage',
+          useValue: {
+            upload: jest
+              .fn()
+              .mockResolvedValue(
+                'https://res.cloudinary.com/test/players/player.png',
+              ),
+          },
+        },
         { provide: IPlayerRepository, useFactory: mockPlayerRepo },
         { provide: ITeamPlayerRepository, useFactory: mockTeamPlayerRepo },
         { provide: ITeamRepository, useFactory: mockTeamRepo },
@@ -117,6 +130,7 @@ describe('PlayerService', () => {
     teamPlayerRepo = module.get(ITeamPlayerRepository);
     teamRepo = module.get(ITeamRepository);
     dataSource = module.get(DataSource);
+    cloudinary = module.get('IFileStorage');
   });
 
   describe('fetchTournamentStats', () => {
@@ -254,6 +268,140 @@ describe('PlayerService', () => {
 
     beforeEach(() => {
       teamRepo.teams.findOne.mockResolvedValue(fakeEquipe);
+    });
+
+    describe('organization tournament roster CRUD', () => {
+      it('creates a platform player with organization attribution and tournament roster', async () => {
+        const equipe = { id: 'team-uuid-1', name: 'FC Lomé' };
+        teamRepo.teams.findOne.mockResolvedValue(equipe);
+        playerRepo.players.findOne.mockResolvedValue(null);
+
+        const createdPlayer = makePlayer({ id: 'new-player-uuid' });
+        const file = {
+          originalname: 'player.png',
+          buffer: Buffer.from('image'),
+        } as Express.Multer.File;
+        const manager = {
+          query: jest
+            .fn()
+            .mockResolvedValueOnce([{ id: 'tournament-team-1' }])
+            .mockResolvedValue([]),
+          save: jest
+            .fn()
+            .mockResolvedValueOnce(createdPlayer)
+            .mockResolvedValueOnce(makeTeamPlayer()),
+          findOne: jest.fn().mockResolvedValue(createdPlayer),
+        };
+        dataSource.transaction.mockImplementation(async (callback: any) =>
+          callback(manager),
+        );
+
+        await service.add(
+          {
+            name: 'Kofi Mensah',
+            team: 'team-uuid-1',
+            numeroMaillot: 10,
+          } as any,
+          file,
+          {
+            tournamentId: 'tournament-1',
+            organizationId: 'organization-1',
+          },
+        );
+
+        expect(manager.save).toHaveBeenCalledWith(
+          PlayerEntity,
+          expect.objectContaining({
+            createdByOrganizationId: 'organization-1',
+            avatar: 'https://res.cloudinary.com/test/players/player.png',
+            photoUrl: 'https://res.cloudinary.com/test/players/player.png',
+          }),
+        );
+        expect(cloudinary.upload).toHaveBeenCalledWith(file, 'players');
+        expect(manager.query).toHaveBeenCalledWith(
+          expect.stringContaining('INSERT INTO tournament_rosters'),
+          ['tournament-team-1', 'tournament-1', 'new-player-uuid', 10],
+        );
+      });
+
+      it('updates profile and roster data only for an active tournament registration', async () => {
+        const player = makePlayer({ id: 'player-1' });
+        const inscription = makeTeamPlayer({ id: 'team-player-1', player });
+        const manager = {
+          query: jest.fn().mockResolvedValueOnce([
+            {
+              roster_id: 'roster-1',
+              tournament_team_id: 'tournament-team-1',
+              team_player_id: 'team-player-1',
+              created_by_organization_id: 'organization-1',
+            },
+          ]),
+          findOne: jest
+            .fn()
+            .mockResolvedValueOnce(player)
+            .mockResolvedValueOnce(inscription),
+          save: jest.fn(async (_entity, value) => value),
+        };
+        dataSource.transaction.mockImplementation(async (callback: any) =>
+          callback(manager),
+        );
+        const file = {
+          originalname: 'new-player.png',
+          buffer: Buffer.from('new-image'),
+        } as Express.Multer.File;
+
+        const result = await service.editForTournament(
+          'tournament-1',
+          'team-1',
+          'player-1',
+          { name: 'Nouveau nom', poste: 'Gardien' },
+          file,
+          'organization-1',
+        );
+
+        expect(player.name).toBe('Nouveau nom');
+        expect(player.avatar).toBe(
+          'https://res.cloudinary.com/test/players/player.png',
+        );
+        expect(player.photoUrl).toBe(player.avatar);
+        expect(inscription.poste).toBe('Gardien');
+        expect(result.player.name).toBe('Nouveau nom');
+        expect(cloudinary.upload).toHaveBeenCalledWith(file, 'players');
+        expect(manager.query).toHaveBeenCalledWith(
+          expect.stringContaining('tr.player_id = $3'),
+          ['tournament-1', 'team-1', 'player-1'],
+        );
+      });
+
+      it('retires a player from the tournament without deleting the player identity', async () => {
+        const manager = {
+          query: jest
+            .fn()
+            .mockResolvedValueOnce([
+              { roster_id: 'roster-1', team_player_id: 'team-player-1' },
+            ])
+            .mockResolvedValue([]),
+        };
+        dataSource.transaction.mockImplementation(async (callback: any) =>
+          callback(manager),
+        );
+
+        await expect(
+          service.removeFromTournament('tournament-1', 'team-1', 'player-1'),
+        ).resolves.toBe(true);
+
+        expect(manager.query).toHaveBeenNthCalledWith(
+          2,
+          expect.stringContaining('UPDATE tournament_rosters SET left_at'),
+          ['roster-1'],
+        );
+        expect(manager.query).toHaveBeenNthCalledWith(
+          3,
+          expect.stringContaining('UPDATE team_players tp SET left_at'),
+          ['team-player-1', 'team-1', 'player-1'],
+        );
+        expect(playerRepo.players.remove).not.toHaveBeenCalled();
+      });
     });
 
     it('devrait créer un nouveau joueur ET une inscription si le joueur n\'existe pas', async () => {

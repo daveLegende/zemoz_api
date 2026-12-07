@@ -34,12 +34,17 @@ export abstract class MatchFactory {
       };
     }
 
-    console.log(match.away);
-    
     return match;
   }
 
-  static update(match: Match, data: IUpdateMatchDTO, referees: Arbitre[], home: Team, away: Team): Match {
+  static update(
+    match: Match,
+    data: IUpdateMatchDTO,
+    referees: Arbitre[],
+    home: Team,
+    away: Team,
+    poule?: Poule,
+  ): Match {
 
     match.type = data.type ?? match.type;
     match.lieu = data.lieu ?? match.lieu;
@@ -56,7 +61,7 @@ export abstract class MatchFactory {
     match.teamQualify = data.teamQualify ?? match.teamQualify;
     match.events = data.events ?? match.events;
     match.scores = /*data.scores ??*/ match.scores;
-    match.poule = /*data.poule ??*/ match.poule;
+    match.poule = poule ?? match.poule;
     match.odds = data.odds ?? match.odds;
 
     return match;

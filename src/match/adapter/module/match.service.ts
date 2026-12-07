@@ -142,8 +142,6 @@ export class MatchService implements IMatchService {
 
   async add(data: MatchAccoutDTO, tournoiId?: string): Promise<Match> {
     try {
-      console.log('Données reçues :', data);
-
       const { away, home, arbitres, type, odds, poule } = data;
 
       const referee = (arbitres && arbitres.length > 0)
@@ -270,26 +268,39 @@ export class MatchService implements IMatchService {
       }));
 
       if (match) {
-        const domWhere: any = { id: home };
-        if (tournoiId) domWhere.tournoi = { id: tournoiId };
-        const domicile = await this.teamRepository.teams.findOne({
-          where: domWhere,
-          relations: { poule: true }
-        });
+        const domicile = home
+          ? await this.teamRepository.teams.findOne({
+              where: {
+                id: home,
+                ...(tournoiId ? { tournoi: { id: tournoiId } } : {}),
+              },
+              relations: { poule: true },
+            })
+          : match.home;
 
-        const extWhere: any = { id: away };
-        if (tournoiId) extWhere.tournoi = { id: tournoiId };
-        const exterieure = await this.teamRepository.teams.findOne({
-          where: extWhere,
-          relations: { poule: true }
-        });
+        const exterieure = away
+          ? await this.teamRepository.teams.findOne({
+              where: {
+                id: away,
+                ...(tournoiId ? { tournoi: { id: tournoiId } } : {}),
+              },
+              relations: { poule: true },
+            })
+          : match.away;
+        if (!domicile || !exterieure) {
+          throw new NotFoundException(
+            'L’une des équipes spécifiées est introuvable dans ce tournoi.',
+          );
+        }
 
-        const referee = (arbitres && arbitres.length > 0)
+        const referee = arbitres
+          ? arbitres.length > 0
           ? await this.arbitreRepository.arbitres.find({
               where: { id: In(arbitres) as any },
               relations: { tournoi: true },
             })
-          : [];
+          : []
+          : match.arbitres;
 
         const targetTournoiId = tournoiId || match.tournoi?.id || (domicile as any)?.tournoi?.id;
         if (targetTournoiId && referee.length > 0) {
@@ -302,8 +313,27 @@ export class MatchService implements IMatchService {
           }
         }
 
+        const poule = data.poule
+          ? await this.pouleRepository.poules.findOne({
+              where: {
+                id: data.poule,
+                ...(tournoiId ? { tournoi: { id: tournoiId } } : {}),
+              },
+            })
+          : undefined;
+        if (data.poule && !poule) {
+          throw new NotFoundException('La poule n’appartient pas à ce tournoi.');
+        }
+
         return await this.matchRepository.matchs.update(
-          MatchFactory.update(match, data, referee, domicile, exterieure),
+          MatchFactory.update(
+            match,
+            data,
+            referee,
+            domicile,
+            exterieure,
+            poule,
+          ),
         );
       }
       throw new NotFoundException();
@@ -774,7 +804,7 @@ export class MatchService implements IMatchService {
 
     if (!match) return;
 
-    this.logger.log(`=== checkRealTimeCoupons appelé pour match ${matchId} ===`);
+    this.logger.log('Vérification en temps réel des coupons démarrée');
     this.logger.log(`État du match: ${match.etat}`);
     this.logger.log(`Score: ${match.scores.home}-${match.scores.away}`);
     this.logger.log(`Nombre d'événements chargés: ${match.events?.length || 0}`); // ✅ LOG
@@ -795,22 +825,22 @@ export class MatchService implements IMatchService {
     this.logger.log(`Nombre de couponBets en attente trouvés: ${pendingCouponBets.length}`);
 
     if (pendingCouponBets.length === 0) {
-      this.logger.warn(`Aucun couponBet en attente pour le match ${matchId}`);
+      this.logger.warn('Aucun coupon en attente pour le match');
       return;
     }
 
     for (const couponBet of pendingCouponBets) {
       if (!couponBet.bet) {
-        this.logger.error(`CouponBet ${couponBet.id} sans bet associé - ERREUR DE CHARGEMENT`);
+        this.logger.error('Coupon sans pari associé');
         continue;
       }
 
       if (!couponBet.coupon) {
-        this.logger.error(`CouponBet ${couponBet.id} sans coupon associé - ERREUR DE CHARGEMENT`);
+        this.logger.error('Pari sans coupon associé');
         continue;
       }
 
-      this.logger.log(`✅ Vérification du couponBet ${couponBet.id} - Catégorie: ${couponBet.bet.category}`);
+      this.logger.log(`Vérification du pari (${couponBet.bet.category})`);
 
       switch (couponBet.bet.category) {
         case CategoryName.MATCH_GOAL_SCORER:
@@ -838,7 +868,7 @@ export class MatchService implements IMatchService {
       }
     }
 
-    this.logger.log(`=== Fin checkRealTimeCoupons pour match ${matchId} ===`);
+    this.logger.log('Vérification en temps réel des coupons terminée');
   }
 
 
@@ -852,27 +882,26 @@ export class MatchService implements IMatchService {
   ): Promise<void> {
     // ✅ Vérifier si déjà traité
     if (couponBet.status !== BetStatus.PENDING) {
-      this.logger.log(`CouponBet ${couponBet.id} déjà traité (${couponBet.status}), skip`);
+      this.logger.log(`Pari déjà traité (${couponBet.status}), ignoré`);
       return;
     }
 
     const selectedPlayerIds = Object.keys(couponBet.selectedOptions || {});
 
     if (selectedPlayerIds.length === 0) {
-      this.logger.warn(`MATCH_GOAL_SCORER: Aucun joueur sélectionné pour couponBet ${couponBet.id}`);
+      this.logger.warn('Aucun joueur sélectionné pour ce pari');
       return;
     }
 
     const selectedPlayerId = selectedPlayerIds[0];
 
-    this.logger.log(`--- checkMatchGoalScorer pour CouponBet ${couponBet.id} ---`);
-    this.logger.log(`Joueur sélectionné: ${selectedPlayerId}`);
+    this.logger.log('Vérification du pari de buteur');
     this.logger.log(`État du match: ${match.etat}`);
     this.logger.log(`scoreData fourni: ${scoreData ? 'OUI' : 'NON'}`);
 
     // ✅ CAS 1: Vérification en temps réel (pendant le match)
     if (scoreData && scoreData.eventType === EventType.BUT && scoreData.playerId === selectedPlayerId) {
-      this.logger.log(`🎯 Le joueur ${selectedPlayerId} vient de marquer!`);
+      this.logger.log('Le joueur sélectionné vient de marquer');
       await this.markCouponBetAsWon(couponBet);
       return;
     }
@@ -885,7 +914,7 @@ export class MatchService implements IMatchService {
       // ✅ Afficher tous les événements pour déboguer
       if (match.events && match.events.length > 0) {
         match.events.forEach((event, index) => {
-          this.logger.log(`Événement ${index + 1}: Type=${event.type}, Joueur=${event.joueur?.id || 'N/A'}, Minute=${event.minute}`);
+          this.logger.log(`Événement ${index + 1}: Type=${event.type}, Minute=${event.minute}`);
         });
       } else {
         this.logger.warn(`Aucun événement trouvé dans le match!`);
@@ -895,16 +924,16 @@ export class MatchService implements IMatchService {
       const playerScored = match.events?.some(event => {
         const hasScored = event.type === EventType.BUT && event.joueur?.id === selectedPlayerId;
         if (hasScored) {
-          this.logger.log(`✅ Match trouvé: ${event.joueur?.id} a marqué à la ${event.minute}e minute`);
+          this.logger.log(`Événement de but correspondant trouvé à la ${event.minute}e minute`);
         }
         return hasScored;
       });
 
       if (playerScored) {
-        this.logger.log(`🎉 Le joueur ${selectedPlayerId} a marqué - CouponBet GAGNANT`);
+        this.logger.log('Le pari buteur est gagnant');
         await this.markCouponBetAsWon(couponBet);
       } else {
-        this.logger.log(`❌ Le joueur ${selectedPlayerId} n'a pas marqué - CouponBet PERDANT`);
+        this.logger.log('Le pari buteur est perdant');
         await this.markCouponBetAsLost(couponBet);
       }
     } else {
@@ -944,14 +973,12 @@ export class MatchService implements IMatchService {
   private async checkMatchResult(couponBet: CouponBet, match: Match): Promise<void> {
     const selectedResult = Object.keys(couponBet.selectedOptions || {})[0];
 
-    this.logger.log(`--- checkMatchResult pour CouponBet ${couponBet.id} ---`);
-    this.logger.log(`selectedOptions: ${JSON.stringify(couponBet.selectedOptions)}`);
-    this.logger.log(`selectedResult: ${selectedResult}`);
+    this.logger.log('Vérification du résultat du pari');
     this.logger.log(`État match: ${match.etat}`);
     this.logger.log(`Score actuel: ${match.scores.home}-${match.scores.away}`);
 
     if (!selectedResult) {
-      this.logger.warn(`Aucune option sélectionnée pour le couponBet ${couponBet.id}`);
+      this.logger.warn('Aucune option sélectionnée pour ce pari');
       return;
     }
 
@@ -961,10 +988,10 @@ export class MatchService implements IMatchService {
       this.logger.log(`✅ Match terminé - Résultat attendu: ${selectedResult}, Résultat réel: ${actualResult}`);
 
       if (selectedResult === actualResult) {
-        this.logger.log(`🎉 CouponBet ${couponBet.id} GAGNANT`);
+        this.logger.log('Pari gagnant');
         await this.markCouponBetAsWon(couponBet);
       } else {
-        this.logger.log(`❌ CouponBet ${couponBet.id} PERDANT`);
+        this.logger.log('Pari perdant');
         await this.markCouponBetAsLost(couponBet);
       }
     } else {
@@ -1042,7 +1069,7 @@ export class MatchService implements IMatchService {
     try {
       // Vérifier que le couponBet n'est pas déjà traité
       if (couponBet.status === BetStatus.GAGNE || couponBet.status === BetStatus.PERDU) {
-        this.logger.warn(`CouponBet ${couponBet.id} déjà traité avec le statut: ${couponBet.status}`);
+        this.logger.warn(`Pari déjà traité avec le statut: ${couponBet.status}`);
         return;
       }
 
@@ -1095,7 +1122,7 @@ export class MatchService implements IMatchService {
     try {
       // Vérifier que le couponBet n'est pas déjà traité
       if (couponBet.status === BetStatus.GAGNE || couponBet.status === BetStatus.PERDU) {
-        this.logger.warn(`CouponBet ${couponBet.id} déjà traité avec le statut: ${couponBet.status}`);
+        this.logger.warn(`Pari déjà traité avec le statut: ${couponBet.status}`);
         return;
       }
 
@@ -1107,7 +1134,7 @@ export class MatchService implements IMatchService {
       const selectedOption = Object.keys(couponBet.selectedOptions || {})[0];
 
       // Log pour le débogage
-      this.logger.log(`CouponBet ${couponBet.id} marqué comme perdant - Option: ${selectedOption}`);
+      this.logger.log('Pari marqué comme perdant');
 
       // Mettre à jour dans la base de données
       await this.couponBetRepository.couponBets.update(
@@ -1248,7 +1275,7 @@ export class MatchService implements IMatchService {
 
   private async updateCouponStatus(couponId: string, matchId?: string): Promise<void> {
     try {
-      this.logger.log(`--- updateCouponStatus pour coupon ${couponId} ---`);
+      this.logger.log('Mise à jour du statut du coupon');
 
       const coupon = await this.couponRepository.coupons.findOne({
         where: { id: couponId },
@@ -1259,7 +1286,7 @@ export class MatchService implements IMatchService {
       });
 
       if (!coupon) {
-        this.logger.warn(`Coupon ${couponId} non trouvé`);
+        this.logger.warn('Coupon introuvable lors de la mise à jour du statut');
         return;
       }
 
@@ -1267,7 +1294,7 @@ export class MatchService implements IMatchService {
 
       // ✅ CORRECTION: Ne pas skip si le coupon est déjà WIN mais non payé
       if (coupon.isPaid) {
-        this.logger.log(`Coupon ${couponId} déjà payé, skip`);
+        this.logger.log('Coupon déjà payé, traitement ignoré');
         return;
       }
 
@@ -1281,7 +1308,7 @@ export class MatchService implements IMatchService {
       };
 
       couponBets.forEach(couponBet => {
-        this.logger.log(`CouponBet ${couponBet.id}: ${couponBet.status}`);
+        this.logger.log(`Statut du pari : ${couponBet.status}`);
         switch (couponBet.status) {
           case BetStatus.GAGNE:
             stats.gagne++;
@@ -1341,7 +1368,7 @@ export class MatchService implements IMatchService {
 
         // ✅ CORRECTION: Paiement si le coupon est gagnant ET non payé
         if (newCouponState === CouponState.WIN && !coupon.isPaid) {
-          this.logger.log(`💰 Tentative de paiement pour le coupon ${coupon.id}`);
+          this.logger.log('Paiement du coupon en cours');
           await this.payoutUser(coupon);
         }
       } else {
@@ -1448,7 +1475,7 @@ export class MatchService implements IMatchService {
         await manager.save(user);
         await manager.save(lockedCoupon);
 
-        this.logger.log(`✅ Paiement de ${gains} FCFA à l'utilisateur ${user.id}`);
+        this.logger.log('Paiement du coupon effectué');
       });
     } catch (error) {
       this.logger.error(`❌ Erreur: ${error.message}`);

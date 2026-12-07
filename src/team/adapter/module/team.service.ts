@@ -35,10 +35,27 @@ import { LicenceService } from '../../../competition/licence.service';
       private readonly licenceService: LicenceService,
     ) {}
   
-    async fetchAll(query?: PaginationQuery, tournoiId?: string): Promise<PaginatedResult<Team>> {
+    async fetchAll(
+      query?: PaginationQuery,
+      tournoiId?: string,
+      organizationId?: string,
+    ): Promise<PaginatedResult<Team>> {
       try {
         let where: Record<string, unknown> | Record<string, unknown>[] = {};
-        if (tournoiId) {
+        if (tournoiId && organizationId) {
+          const tournamentTeamRows: Array<{ team_id: string }> = await this.dataSource.query(
+            `SELECT tt.team_id
+             FROM tournament_teams tt
+             JOIN teams t ON t.id = tt.team_id
+             WHERE tt.tournament_id = $1 AND tt.status = 'approved'
+               AND t.created_by_organization_id = $2`,
+            [tournoiId, organizationId],
+          );
+          const teamIds = tournamentTeamRows.map(({ team_id }) => team_id);
+          where = teamIds.length
+            ? { id: In(teamIds), createdByOrganizationId: organizationId }
+            : { id: In([]) };
+        } else if (tournoiId) {
           const tournamentTeamRows: Array<{ team_id: string }> = await this.dataSource.query(
             `SELECT team_id
              FROM tournament_teams
@@ -61,10 +78,15 @@ import { LicenceService } from '../../../competition/licence.service';
       }
     }
   
-    async fetchOne(id: string, tournoiId?: string): Promise<Team> {
+    async fetchOne(
+      id: string,
+      tournoiId?: string,
+      organizationId?: string,
+    ): Promise<Team> {
       try {
         const where: any = { id: id };
         if (tournoiId) where.tournoi = { id: tournoiId };
+        if (organizationId) where.createdByOrganizationId = organizationId;
         const team = await this.teamRepository.teams.findOne({
           where,
           relations: { poule: true, inscriptions: { player: true } },
@@ -85,7 +107,12 @@ import { LicenceService } from '../../../competition/licence.service';
       return await this.teamRepository.teams.findOne({ where });
     }
   
-    async add(data: TeamAccoutDTO, file?: Express.Multer.File, tournoiId?: string): Promise<Team> {
+    async add(
+      data: TeamAccoutDTO,
+      file?: Express.Multer.File,
+      tournoiId?: string,
+      organizationId?: string,
+    ): Promise<Team> {
       try {
         let logoUrl: string | undefined;
         if (file) {
@@ -111,8 +138,17 @@ import { LicenceService } from '../../../competition/licence.service';
             cityNormalized: this.normalize(data.commune ?? ''),
             logoUrl: logoUrl ?? data.logo ?? null,
             isActive: true,
+            createdByOrganizationId: organizationId ?? null,
             tournoi: tournoiId ? { id: tournoiId } : null,
           });
+
+          if (tournoiId) {
+            await manager.query(
+              `INSERT INTO tournament_teams (tournament_id, team_id, status)
+               VALUES ($1, $2, 'approved')`,
+              [tournoiId, team.id],
+            );
+          }
 
           for (const joueur of data.joueurs ?? []) {
             const playerDTO = new PlayerAccoutDTO();
@@ -148,6 +184,7 @@ import { LicenceService } from '../../../competition/licence.service';
                 lastName: lastNameParts.join(' ') || null,
                 photoUrl: playerData.avatar ?? null,
                 needsReview: suspects.length > 0,
+                createdByOrganizationId: organizationId ?? null,
               });
             }
 
@@ -176,10 +213,16 @@ import { LicenceService } from '../../../competition/licence.service';
       }
     }
   
-    async edit(data: UpdateTeamDTO, file?: Express.Multer.File, tournoiId?: string): Promise<Team> {
+    async edit(
+      data: UpdateTeamDTO,
+      file?: Express.Multer.File,
+      tournoiId?: string,
+      organizationId?: string,
+    ): Promise<Team> {
       try {
         const where: any = { id: data.id };
         if (tournoiId) where.tournoi = { id: tournoiId };
+        if (organizationId) where.createdByOrganizationId = organizationId;
         const team = await this.teamRepository.teams.findOne({
           where,
           relations: { poule: true, inscriptions: { player: true } },
@@ -215,8 +258,26 @@ import { LicenceService } from '../../../competition/licence.service';
       return true;
     }
   
-    async remove(id: string, tournoiId?: string): Promise<boolean> {
+    async remove(
+      id: string,
+      tournoiId?: string,
+      organizationId?: string,
+    ): Promise<boolean> {
       try {
+        if (organizationId && tournoiId) {
+          const rows = await this.dataSource.query(
+            `UPDATE tournament_teams tt
+             SET status = 'withdrawn', decided_at = now()
+             FROM teams t
+             WHERE tt.team_id = t.id AND tt.team_id = $1
+               AND tt.tournament_id = $2 AND tt.status = 'approved'
+               AND t.created_by_organization_id = $3
+             RETURNING tt.id`,
+            [id, tournoiId, organizationId],
+          );
+          return rows.length > 0;
+        }
+
         const where: any = { id: id };
         if (tournoiId) where.tournoi = { id: tournoiId };
         const Team = await this.teamRepository.teams.findOne({

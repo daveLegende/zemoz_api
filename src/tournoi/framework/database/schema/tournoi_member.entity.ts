@@ -12,7 +12,7 @@ export class TournoiMemberEntity extends ATimestamp {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @ManyToOne(() => TournoiEntity)
+  @ManyToOne(() => TournoiEntity, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'tournoi_id' })
   tournoi: TournoiEntity;
 

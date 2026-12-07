@@ -20,7 +20,7 @@ import { OrganizationModule } from '../../../organization/adapter/module/organiz
     forwardRef(() => MatchModule),
     UserRepositoryModule,
     AccountRepositoryModule,
-    OrganizationModule,
+    forwardRef(() => OrganizationModule),
   ],
   controllers: [CouponController],
   providers: [{ provide: ICouponService, useClass: CouponService }],

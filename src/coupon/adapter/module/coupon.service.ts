@@ -114,10 +114,8 @@ export class CouponService {
     if (amount < 100 || amount > 100000)
       throw new BadRequestException('Mise invalide (100 à 100000)');
 
-    this.logger.log(`💰 Verif Solde Coupon: User ID=${userExisted.id} (${userExisted.firstname} ${userExisted.lastname}), Solde DB=${userExisted.solde} (asMoney=${asMoney(userExisted.solde)} FCFA), Mise=${amount} FCFA`);
-
     if (amount > asMoney(userExisted.solde)) {
-      this.logger.warn(`❌ Solde insuffisant pour ${userExisted.id}: Solde=${userExisted.solde}, Mise=${amount}`);
+      this.logger.warn('Solde insuffisant pour la création du coupon');
       throw new BadRequestException('Solde insuffisant');
     }
 
@@ -239,8 +237,6 @@ export class CouponService {
     });
     if (!coupon) throw new NotFoundException();
 
-    this.logger.log(`📝 Modification coupon ${data.id}`);
-
     return await this.couponsRepository.coupons.update(
       CouponFactory.update(coupon, data),
     );
@@ -274,11 +270,11 @@ export class CouponService {
       where: { id },
     });
     if (!coupon) {
-      this.logger.warn(`setState: Coupon ${id} non trouvé`);
+      this.logger.warn('Coupon introuvable lors du changement de statut');
       return false;
     }
 
-    this.logger.log(`🔄 setState appelé pour coupon ${id}, état actuel: ${coupon.etat}`);
+    this.logger.log(`Changement de statut demandé pour un coupon (${coupon.etat})`);
     return false;
   }
 
@@ -289,7 +285,7 @@ export class CouponService {
       relations: { couponBets: true },
     });
     if (!coupon) {
-      this.logger.warn(`remove: Coupon ${id} non trouvé`);
+      this.logger.warn('Coupon introuvable lors de la suppression');
       return false;
     }
 
@@ -297,13 +293,13 @@ export class CouponService {
     coupon.isDeleted = true;
     await this.couponsRepository.coupons.update(coupon);
 
-    this.logger.log(`🗑️ Coupon ${id} marqué comme supprimé (soft delete)`);
+    this.logger.log('Coupon marqué comme supprimé');
     return true;
   }
 
   /* ================= CHECK COUPONS ================= */
   async checkCoupons(tournoiId?: string, data?: IUpdateMatchDTO): Promise<any> {
-    this.logger.log(`🔍 Vérification des coupons pour le tournoi ${tournoiId ?? 'TOUS'} (match ${data?.id ?? 'N/A'})`);
+    this.logger.log('Vérification des coupons en attente');
 
     const where: any = { etat: CouponState.PENDING };
     if (tournoiId) {
@@ -383,13 +379,13 @@ export class CouponService {
             lockedCoupon.etat = CouponState.LOOSE;
             await manager.save(lockedCoupon);
             losersCount++;
-            this.logger.log(`📉 Coupon ${lockedCoupon.id} marqué comme PERDU`);
+            this.logger.log('Coupon marqué comme perdu');
           } else if (!hasPending) {
             lockedCoupon.etat = CouponState.WIN;
             await manager.save(lockedCoupon);
             winnersCount++;
             isWinner = true;
-            this.logger.log(`🏆 Coupon ${lockedCoupon.id} marqué comme GAGNÉ`);
+            this.logger.log('Coupon marqué comme gagné');
           }
 
           processedCount++;
@@ -401,7 +397,7 @@ export class CouponService {
           paidCount++;
         }
       } catch (error) {
-        this.logger.error(`❌ Erreur lors du traitement du coupon ${coupon.id}: ${error.message}`);
+        this.logger.error('Erreur lors du traitement d’un coupon');
       }
     }
 
@@ -433,12 +429,12 @@ export class CouponService {
 
         if (!lockedCoupon) throw new Error('Coupon introuvable');
         if (lockedCoupon.isPaid) {
-          this.logger.warn(`⚠️ Coupon ${coupon.id} déjà payé`);
+          this.logger.warn('Coupon déjà payé');
           return;
         }
 
         if (lockedCoupon.etat !== CouponState.WIN) {
-          this.logger.warn(`⚠️ Coupon ${coupon.id} non gagnant, état: ${lockedCoupon.etat}`);
+          this.logger.warn(`Coupon non gagnant, état: ${lockedCoupon.etat}`);
           return;
         }
 
@@ -462,10 +458,10 @@ export class CouponService {
         await manager.save(user);
         await manager.save(lockedCoupon);
 
-        this.logger.log(`✅ Paiement de ${gains} FCFA à l'utilisateur ${user.id} pour le coupon ${lockedCoupon.id}`);
+        this.logger.log('Paiement du coupon effectué');
       });
     } catch (error) {
-      this.logger.error(`❌ Erreur lors du paiement du coupon ${coupon.id}: ${error.message}`);
+      this.logger.error('Erreur lors du paiement du coupon');
       throw error;
     }
   }
@@ -481,7 +477,7 @@ export class CouponService {
       .getOne();
 
     if (!organizationAccount) {
-      this.logger.log(`Création automatique du compte de trésorerie pour l'organisation ${organizationId}`);
+      this.logger.log('Création automatique du compte de trésorerie de l’organisation');
       const newAccount = manager.create(OrganizationAccountEntity, {
         organization: { id: organizationId } as any,
         tresorerie: 0,

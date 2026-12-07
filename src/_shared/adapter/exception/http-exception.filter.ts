@@ -29,7 +29,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       timestamp: new Date().toISOString(),
       path: request.url,
     };
-    this.logger.error(respData, exception.stack);
+    this.logger.error(`HTTP exception (${status})`);
     response.status(status).json(respData);
   }
 }

@@ -3,10 +3,13 @@ import { Poule } from '../../../../poule/domain/poule.model';
 import { TeamEntity } from '../../../../team/framework/database/schema/team.entity';
 import { MatchEntity } from '../../../../match/framework/database/schema/match.entity';
 import { TournoiEntity } from '../../../../tournoi/framework/database/schema/tournoi.entity';
-import { Column, Entity, OneToMany, PrimaryGeneratedColumn, ManyToOne, JoinColumn, Unique } from "typeorm";
+import { Column, Entity, OneToMany, PrimaryGeneratedColumn, ManyToOne, JoinColumn, Index } from "typeorm";
 
 @Entity('poules')
-@Unique(['name', 'tournoi'])
+@Index('IDX_poules_name_tournoi_active', ['name', 'tournoi'], {
+    unique: true,
+    where: '"deleted_at" IS NULL',
+})
 export class PouleEntity extends ATimestamp implements Poule {
     @PrimaryGeneratedColumn('uuid')
     id: string;

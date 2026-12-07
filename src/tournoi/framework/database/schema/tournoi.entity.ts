@@ -15,6 +15,9 @@ export class TournoiEntity extends ATimestamp implements Tournoi {
     name: string;
 
     @Column({ nullable: true })
+    logo?: string;
+
+    @Column({ nullable: true })
     editionName?: string;
 
     @Column({ nullable: true, default: 0 })

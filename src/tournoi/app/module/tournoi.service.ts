@@ -1,10 +1,16 @@
-import { Tournoi } from "../../domain";
-import { ICreateTournoiDTO, IUpdateTournoiDTO } from "../dto";
-import { PaginatedResult, PaginationQuery } from "../../../_shared/domain/pagination";
-
+import { Tournoi } from '../../domain';
+import { ICreateTournoiDTO, IUpdateTournoiDTO } from '../dto';
+import {
+  PaginatedResult,
+  PaginationQuery,
+} from '../../../_shared/domain/pagination';
+import { Express } from 'express';
 
 export abstract class ITournoiService {
-  abstract add(data: ICreateTournoiDTO): Promise<Tournoi>;
+  abstract add(
+    data: ICreateTournoiDTO,
+    file?: Express.Multer.File,
+  ): Promise<Tournoi>;
 
   abstract fetchAll(query?: PaginationQuery): Promise<PaginatedResult<Tournoi>>;
 

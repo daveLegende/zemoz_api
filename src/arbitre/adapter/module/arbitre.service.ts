@@ -35,11 +35,13 @@ import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_share
       }
     }
   
-    async fetchOne(id: string): Promise<Arbitre> {
+    async fetchOne(id: string, tournoiId?: string): Promise<Arbitre> {
       try {
+        const where: any = { id };
+        if (tournoiId) where.tournoi = { id: tournoiId };
         const arbitres = await this.arbitresRepository.arbitres.findOne({
-          where: { id: id },
-          relations: { matchs: true }
+          where,
+          relations: { matchs: true, tournoi: true }
         });
         if (arbitres) {
           return arbitres;
@@ -70,7 +72,11 @@ import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_share
     //   }
     // }
 
-    async add(data: ArbitreAccountDto, file?: Express.Multer.File): Promise<Arbitre> {
+    async add(
+      data: ArbitreAccountDto,
+      file?: Express.Multer.File,
+      tournoiId?: string,
+    ): Promise<Arbitre> {
       try {
         const { name } = data;
         const existed = await this.arbitresRepository.arbitres.findOneBy({ name });
@@ -84,7 +90,13 @@ import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_share
         }
 
         // Créer l'arbitre avec l'avatar
-        const arbitre = await ArbitreFactory.create({ ...data, avatar: avatarUrl });
+        const arbitre = await ArbitreFactory.create({
+          ...data,
+          avatar: avatarUrl ?? data.avatar,
+        });
+        Object.assign(arbitre, {
+          tournoi: tournoiId ? { id: tournoiId } : undefined,
+        });
 
         return await this.arbitresRepository.arbitres.create(arbitre);
       } catch (error) {
@@ -113,12 +125,18 @@ import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_share
     //   }
     // }
 
-    async edit(data: UpdateArbitreDTO, file?: Express.Multer.File): Promise<Arbitre> {
+    async edit(
+      data: UpdateArbitreDTO,
+      file?: Express.Multer.File,
+      tournoiId?: string,
+    ): Promise<Arbitre> {
       try {
         const { id } = data;
+        const where: any = { id };
+        if (tournoiId) where.tournoi = { id: tournoiId };
         const arbitre = await this.arbitresRepository.arbitres.findOne({
-          where: { id },
-          relations: { matchs: true },
+          where,
+          relations: { matchs: true, tournoi: true },
         });
         if (!arbitre) throw new NotFoundException('Arbitre not found');
 
@@ -140,11 +158,13 @@ import { PaginatedResult, PaginationQuery, paginateQuery } from '../../../_share
       return false;
     }
   
-    async remove(id: string): Promise<boolean> {
+    async remove(id: string, tournoiId?: string): Promise<boolean> {
       try {
+        const where: any = { id };
+        if (tournoiId) where.tournoi = { id: tournoiId };
         const arbitres = await this.arbitresRepository.arbitres.findOne({
-          where: { id: id },
-          relations: { matchs: true }
+          where,
+          relations: { matchs: true, tournoi: true }
         });
         if (arbitres) {
           return await this.arbitresRepository.arbitres.remove(arbitres).then(() => true);

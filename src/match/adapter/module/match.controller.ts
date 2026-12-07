@@ -43,6 +43,8 @@ import {
 } from '../dto';
 import { DocArbitreOutputDto } from '../../../arbitre/adapter/dto';
 import { AccountGuard } from '../../../account/adapter/guard/account.guard';
+import { Roles } from '../../../account/adapter/guard/require-role.decorator';
+import { PlatformRole } from '../../../account/domain/account.enum';
 import { MatchEventFactory } from '../../../matchEvents/adapter/match.events.factory';
 import { MatchEvent } from '../../../matchEvents/domain';
 import {
@@ -176,6 +178,7 @@ export class MatchController implements IMatchController {
 
   @ApiBearerAuth()
   @UseGuards(AccountGuard)
+  @Roles(PlatformRole.SUPER_ADMIN)
   @Post()
   @ApiConsumes('multipart/form-data', 'application/json')
   @ApiOperation({
@@ -197,6 +200,7 @@ export class MatchController implements IMatchController {
 
   @ApiBearerAuth()
   @UseGuards(AccountGuard)
+  @Roles(PlatformRole.SUPER_ADMIN)
   @Patch()
   // @HasPermission(AccessEnum.CAN_UPDATE_USER)
   @UseInterceptors(
@@ -219,6 +223,8 @@ export class MatchController implements IMatchController {
   }
 
   @Patch('state/:id')
+  @UseGuards(AccountGuard)
+  @Roles(PlatformRole.SUPER_ADMIN)
   // @HasPermission(AccessEnum.CAN_SET_USER_STATE)
   @ApiOperation({ summary: 'Set match account state' })
   @ApiParam({ type: String, name: 'id', description: 'ID of the match' })
@@ -235,6 +241,7 @@ export class MatchController implements IMatchController {
    */
   @ApiBearerAuth()
   @UseGuards(AccountGuard)
+  @Roles(PlatformRole.SUPER_ADMIN)
   @Delete(':id')
   // @HasPermission(AccessEnum.CAN_DELETE_USER)
   @ApiOperation({ summary: 'Remove Account' })
@@ -252,6 +259,8 @@ export class MatchController implements IMatchController {
   }
 
   @Patch(':id/penalty-scores')
+  @UseGuards(AccountGuard)
+  @Roles(PlatformRole.SUPER_ADMIN)
   @HttpCode(HttpStatus.OK)
   @UsePipes(new ValidationPipe({ transform: true }))
   async updatePenaltyScoresWithParam(
@@ -267,6 +276,8 @@ export class MatchController implements IMatchController {
   }
 
   @Patch(':id/tir-aux-buts')
+  @UseGuards(AccountGuard)
+  @Roles(PlatformRole.SUPER_ADMIN)
   @HttpCode(HttpStatus.OK)
   @UsePipes(new ValidationPipe({ transform: true }))
   async activateTirAuxButs(

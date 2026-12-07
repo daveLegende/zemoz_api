@@ -12,9 +12,9 @@ async function bootstrap() {
   try {
     await app.select(CommandModule).get(CommandService).exec();
     await app.close();
-  } catch (error) {
+  } catch {
     // eslint-disable-next-line no-console
-    console.error(error);
+    console.error('Seed command failed');
     await app.close();
     process.exit(1);
   }

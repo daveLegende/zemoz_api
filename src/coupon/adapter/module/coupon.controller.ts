@@ -115,6 +115,15 @@ export class CouponController implements ICouponController {
   }
 
 
+  @Get('mine')
+  @ApiOperation({ summary: 'Coupons de l’utilisateur connecté' })
+  async mine(
+    @Req() req: any,
+    @Query() query?: TournoiScopedQueryDTO,
+  ): Promise<PaginatedResult<Coupon>> {
+    const coupons = await this.couponService.fetchAll(query, req.account.id);
+    return mapPaginated(coupons, (coupon) => CouponFactory.getCoupon(coupon));
+  }
 
   @Get("pending-coupons")
   // @HasPermission(AccessEnum.CAN_SHOW_USER_LIST)

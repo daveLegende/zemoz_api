@@ -1823,6 +1823,27 @@ export class CompetitionService {
     );
   }
 
+  async listTransfers(tournamentId: string) {
+    await this.getTournament(tournamentId);
+    return this.dataSource.query(
+      `SELECT pt.id, pt.player_id, pt.type, pt.status, pt.loan_until,
+              pt.created_at, p.first_name, p.last_name, p.photo_url,
+              from_team.name AS from_team_name,
+              to_team.name AS to_team_name
+       FROM player_transfers pt
+       JOIN players p ON p.id = pt.player_id
+       JOIN tournament_teams from_tournament_team
+         ON from_tournament_team.id = pt.from_tournament_team_id
+       JOIN teams from_team ON from_team.id = from_tournament_team.team_id
+       JOIN tournament_teams to_tournament_team
+         ON to_tournament_team.id = pt.to_tournament_team_id
+       JOIN teams to_team ON to_team.id = to_tournament_team.team_id
+       WHERE pt.tournament_id = $1
+       ORDER BY pt.created_at DESC`,
+      [tournamentId],
+    );
+  }
+
   async decideTransfer(
     tournamentId: string,
     transferId: string,

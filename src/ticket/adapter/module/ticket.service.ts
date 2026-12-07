@@ -45,6 +45,7 @@ export class TicketService implements ITicketService {
         relations: {
           account: true,
           tournoi: { organization: true },
+          matchs: true,
         },
       });
     } catch (error) {
@@ -480,10 +481,10 @@ export class TicketService implements ITicketService {
         // Gestion entrée/sortie
         if (ticket.position === TicketPosition.SORTIE) {
           ticket.position = TicketPosition.ENTREE;
-          this.logger.log(`Ticket ${ticket.id}: Entrée phase poule à ${now.toISOString()}`);
+          this.logger.log('Entrée enregistrée pour le ticket de phase de poule');
         } else {
           ticket.position = TicketPosition.SORTIE;
-          this.logger.log(`Ticket ${ticket.id}: Sortie phase poule à ${now.toISOString()}`);
+          this.logger.log('Sortie enregistrée pour le ticket de phase de poule');
         }
         ticket.lastScanDate = now;
 
@@ -509,10 +510,10 @@ export class TicketService implements ITicketService {
         // Gestion entrée/sortie
         if (ticket.position === TicketPosition.SORTIE) {
           ticket.position = TicketPosition.ENTREE;
-          this.logger.log(`Ticket ${ticket.id}: Entrée tournoi complet à ${now.toISOString()}`);
+          this.logger.log('Entrée enregistrée pour le ticket tournoi complet');
         } else {
           ticket.position = TicketPosition.SORTIE;
-          this.logger.log(`Ticket ${ticket.id}: Sortie tournoi complet à ${now.toISOString()}`);
+          this.logger.log('Sortie enregistrée pour le ticket tournoi complet');
         }
         ticket.lastScanDate = now;
 

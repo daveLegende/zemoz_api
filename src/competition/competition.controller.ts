@@ -310,6 +310,12 @@ export class CompetitionController {
     return this.competitionService.listTransferTeams(tournamentId);
   }
 
+  @Get('tournaments/:id/transfers')
+  @UseGuards(TournoiGuard)
+  getTransfers(@Param('id') tournamentId: string) {
+    return this.competitionService.listTransfers(tournamentId);
+  }
+
   @Patch('organizations/:orgId/tournaments/:id/transfers/:transferId')
   @UseGuards(OrganizationRoleGuard)
   decideTransfer(

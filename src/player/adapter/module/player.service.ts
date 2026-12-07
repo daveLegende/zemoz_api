@@ -1,12 +1,19 @@
 import {
     ConflictException,
+    ForbiddenException,
+    Inject,
     Injectable,
     Logger,
     NotFoundException,
   } from '@nestjs/common';
 import { IPlayerService } from '../../app/module';
 import { IPlayerRepository, ITeamPlayerRepository, Player, PlayerTournamentStats, TeamPlayer } from '../../domain';
-import { PlayerAccoutDTO, TeamPlayerInputDTO, UpdatePlayerDTO, UpdateTeamPlayerDTO } from '../dto';
+import {
+  PlayerAccoutDTO,
+  TeamPlayerInputDTO,
+  UpdatePlayerDTO,
+  UpdateTeamPlayerDTO,
+} from '../dto';
 import { PlayerFactory } from '../player.factory';
 import { TeamPlayerFactory } from '../team-player.factory';
 import { ITeamRepository } from '../../../team/domain';
@@ -16,6 +23,7 @@ import { PlayerEntity } from '../../framework/database/schema/player.entity';
 import { TeamPlayerEntity } from '../../framework/database/schema/team-player.entity';
 import { Express } from 'express';
 import { LicenceService } from '../../../competition/licence.service';
+import { IFileStorage } from '../../../shared/domain/file-storage.interface';
 
   @Injectable()
   export class PlayerService implements IPlayerService {
@@ -26,6 +34,8 @@ import { LicenceService } from '../../../competition/licence.service';
       private teamRepository: ITeamRepository,
       private dataSource: DataSource,
       private readonly licenceService: LicenceService,
+      @Inject('IFileStorage')
+      private readonly cloudinaryService: IFileStorage,
     ) {}
 
     async fetchAll(query?: PaginationQuery): Promise<PaginatedResult<Player>> {
@@ -220,7 +230,11 @@ import { LicenceService } from '../../../competition/licence.service';
       return await this.playerRepository.players.findOneBy({ ...data });
     }
 
-    async add(data: PlayerAccoutDTO, file?: Express.Multer.File): Promise<Player> {
+    async add(
+      data: PlayerAccoutDTO,
+      file?: Express.Multer.File,
+      scope?: { tournamentId: string; organizationId: string },
+    ): Promise<Player> {
       try {
         const { name, phone, team } = data;
         const equipe = await this.teamRepository.teams.findOne({
@@ -249,18 +263,39 @@ import { LicenceService } from '../../../competition/licence.service';
           const already = await this.teamPlayerRepository.inscriptions.findOne({
             where: { player: { id: existed.id }, team: { id: equipe.id } },
           });
-          if (already) {
+          if (already && !already.leftAt && !scope) {
             throw new ConflictException('Le joueur est déjà inscrit dans cette équipe');
           }
         }
 
+        const imageUrl = file
+          ? await this.cloudinaryService.upload(file, 'players')
+          : undefined;
+
         return await this.dataSource.transaction(async (manager) => {
+          let tournamentTeamId: string | undefined;
+          if (scope) {
+            const [tournamentTeam] = await manager.query(
+              `SELECT tt.id
+               FROM tournament_teams tt
+               JOIN tournois t ON t.id = tt.tournament_id
+               WHERE tt.tournament_id = $1 AND tt.team_id = $2
+                 AND t.organization_id = $3 AND tt.status = 'approved'
+               FOR UPDATE OF tt`,
+              [scope.tournamentId, equipe.id, scope.organizationId],
+            );
+            if (!tournamentTeam) {
+              throw new NotFoundException(
+                'Équipe non trouvée dans ce tournoi de l’organisation',
+              );
+            }
+            tournamentTeamId = tournamentTeam.id;
+          }
+
           let player = existed;
           if (!player) {
             const playerData = await PlayerFactory.create(data);
-            if (file) {
-              playerData.avatar = file.originalname; // sera remplacé par URL Cloudinary si besoin
-            }
+            if (imageUrl) playerData.avatar = imageUrl;
             const [firstName, ...lastNameParts] = name.trim().split(/\s+/);
             const licenceNo = await this.licenceService.next(manager, 'player');
             const suspects = await manager.query(
@@ -282,14 +317,80 @@ import { LicenceService } from '../../../competition/licence.service';
                 licenceNo,
                 firstName,
                 lastName: lastNameParts.join(' ') || null,
-                photoUrl: playerData.avatar ?? null,
+                photoUrl: imageUrl ?? playerData.avatar ?? null,
                 needsReview: suspects.length > 0,
+                createdByOrganizationId: scope?.organizationId,
               },
+            );
+          } else if (imageUrl) {
+            player = await manager.save(PlayerEntity, {
+              ...player,
+              avatar: imageUrl,
+              photoUrl: imageUrl,
+            });
+          }
+
+          if (scope) {
+            const [existingRoster] = await manager.query(
+              `SELECT id FROM tournament_rosters
+               WHERE tournament_id = $1 AND player_id = $2 AND left_at IS NULL`,
+              [scope.tournamentId, player.id],
+            );
+            if (existingRoster) {
+              throw new ConflictException(
+                'Le joueur est déjà inscrit dans une équipe de ce tournoi',
+              );
+            }
+            if (data.numeroMaillot !== undefined) {
+              const [existingJersey] = await manager.query(
+                `SELECT id FROM tournament_rosters
+                 WHERE tournament_team_id = $1 AND jersey_number = $2
+                   AND left_at IS NULL`,
+                [tournamentTeamId, data.numeroMaillot],
+              );
+              if (existingJersey) {
+                throw new ConflictException(
+                  'Ce numéro de maillot est déjà utilisé dans cette équipe',
+                );
+              }
+            }
+          }
+
+          const previousInscription = existed
+            ? await manager.findOne(TeamPlayerEntity, {
+                where: { player: { id: player.id }, team: { id: equipe.id } },
+              })
+            : null;
+          if (previousInscription?.leftAt) {
+            const reactivatedInscription = Object.assign(
+              previousInscription,
+              TeamPlayerFactory.create(player, equipe, data),
+              {
+                joinedAt: new Date(),
+                leftAt: null,
+              },
+            );
+            await manager.save(TeamPlayerEntity, reactivatedInscription);
+          } else if (!previousInscription) {
+            await manager.save(
+              TeamPlayerEntity,
+              TeamPlayerFactory.create(player, equipe, data),
             );
           }
 
-          const inscription = TeamPlayerFactory.create(player, equipe, data);
-          await manager.save(TeamPlayerEntity, inscription);
+          if (scope) {
+            await manager.query(
+              `INSERT INTO tournament_rosters
+                (tournament_team_id, tournament_id, player_id, jersey_number, kind)
+               VALUES ($1, $2, $3, $4, 'regular')`,
+              [
+                tournamentTeamId,
+                scope.tournamentId,
+                player.id,
+                data.numeroMaillot ?? null,
+              ],
+            );
+          }
 
           return manager.findOne(PlayerEntity, {
             where: { id: player.id },
@@ -300,6 +401,161 @@ import { LicenceService } from '../../../competition/licence.service';
         this.logger.error(error.message, 'ERROR::PlayerService.add');
         throw error;
       }
+    }
+
+    async editForTournament(
+      tournamentId: string,
+      teamId: string,
+      playerId: string,
+      data: Partial<PlayerAccoutDTO>,
+      file?: Express.Multer.File,
+      organizationId?: string,
+    ): Promise<TeamPlayer> {
+      return this.dataSource.transaction(async (manager) => {
+        const [scope] = await manager.query(
+          `SELECT tr.id AS roster_id, tt.id AS tournament_team_id,
+                  tp.id AS team_player_id, p.created_by_organization_id
+           FROM tournament_rosters tr
+           JOIN tournament_teams tt
+             ON tt.id = tr.tournament_team_id
+            AND tt.tournament_id = tr.tournament_id
+           JOIN team_players tp
+             ON tp.team_id = tt.team_id AND tp.player_id = tr.player_id
+           JOIN players p ON p.id = tr.player_id
+           WHERE tr.tournament_id = $1 AND tt.team_id = $2
+             AND tr.player_id = $3 AND tr.left_at IS NULL
+             AND tp.left_at IS NULL AND tt.status = 'approved'
+           FOR UPDATE OF tr, tp`,
+          [tournamentId, teamId, playerId],
+        );
+        if (!scope) {
+          throw new NotFoundException(
+            'Joueur introuvable dans l’effectif de ce tournoi',
+          );
+        }
+
+        const player = await manager.findOne(PlayerEntity, {
+          where: { id: playerId },
+        });
+        const inscription = await manager.findOne(TeamPlayerEntity, {
+          where: { id: scope.team_player_id },
+          relations: { player: true, team: { tournoi: true } },
+        });
+        if (!player || !inscription) {
+          throw new NotFoundException(
+            'Joueur introuvable dans l’effectif de ce tournoi',
+          );
+        }
+
+        const changesPlayerIdentity =
+          data.name !== undefined ||
+          data.age !== undefined ||
+          data.phone !== undefined ||
+          data.avatar !== undefined ||
+          file !== undefined;
+        if (
+          changesPlayerIdentity &&
+          scope.created_by_organization_id !== organizationId
+        ) {
+          throw new ForbiddenException(
+            'Cette organisation peut modifier uniquement les joueurs qu’elle a créés',
+          );
+        }
+
+        if (data.name !== undefined) player.name = data.name;
+        if (data.age !== undefined) player.age = data.age;
+        if (data.phone !== undefined) player.phone = data.phone;
+        if (data.avatar !== undefined) player.avatar = data.avatar;
+        if (file) {
+          const imageUrl = await this.cloudinaryService.upload(file, 'players');
+          player.avatar = imageUrl;
+          player.photoUrl = imageUrl;
+        }
+        if (changesPlayerIdentity) {
+          await manager.save(PlayerEntity, player);
+        }
+
+        if (data.numeroMaillot !== undefined) {
+          const [existingJersey] = await manager.query(
+            `SELECT id FROM tournament_rosters
+             WHERE tournament_team_id = $1 AND jersey_number = $2
+               AND left_at IS NULL AND id <> $3`,
+            [
+              scope.tournament_team_id,
+              data.numeroMaillot,
+              scope.roster_id,
+            ],
+          );
+          if (existingJersey) {
+            throw new ConflictException(
+              'Ce numéro de maillot est déjà utilisé dans cette équipe',
+            );
+          }
+          inscription.numeroMaillot = data.numeroMaillot;
+          await manager.query(
+            `UPDATE tournament_rosters SET jersey_number = $2 WHERE id = $1`,
+            [scope.roster_id, data.numeroMaillot],
+          );
+        }
+        if (data.poste !== undefined) inscription.poste = data.poste;
+        if (data.statut !== undefined) inscription.statut = data.statut;
+        const updatedInscription = await manager.save(
+          TeamPlayerEntity,
+          inscription,
+        );
+        return {
+          ...updatedInscription,
+          player,
+        };
+      });
+    }
+
+    async removeFromTournament(
+      tournamentId: string,
+      teamId: string,
+      playerId: string,
+    ): Promise<boolean> {
+      return this.dataSource.transaction(async (manager) => {
+        const [scope] = await manager.query(
+          `SELECT tr.id AS roster_id, tp.id AS team_player_id
+           FROM tournament_rosters tr
+           JOIN tournament_teams tt
+             ON tt.id = tr.tournament_team_id
+            AND tt.tournament_id = tr.tournament_id
+           JOIN team_players tp
+             ON tp.team_id = tt.team_id AND tp.player_id = tr.player_id
+           WHERE tr.tournament_id = $1 AND tt.team_id = $2
+             AND tr.player_id = $3 AND tr.left_at IS NULL
+             AND tp.left_at IS NULL AND tt.status = 'approved'
+           FOR UPDATE OF tr, tp`,
+          [tournamentId, teamId, playerId],
+        );
+        if (!scope) {
+          throw new NotFoundException(
+            'Joueur introuvable dans l’effectif de ce tournoi',
+          );
+        }
+
+        await manager.query(
+          `UPDATE tournament_rosters SET left_at = now() WHERE id = $1`,
+          [scope.roster_id],
+        );
+        await manager.query(
+          `UPDATE team_players tp SET left_at = now()
+           WHERE tp.id = $1 AND NOT EXISTS (
+             SELECT 1
+             FROM tournament_rosters active_roster
+             JOIN tournament_teams active_team
+               ON active_team.id = active_roster.tournament_team_id
+              AND active_team.tournament_id = active_roster.tournament_id
+             WHERE active_team.team_id = $2
+               AND active_roster.player_id = $3
+               AND active_roster.left_at IS NULL
+           )`,
+          [scope.team_player_id, teamId, playerId],
+        );
+        return true;
+      });
     }
 
     async addInscription(playerId: string, data: TeamPlayerInputDTO): Promise<TeamPlayer> {
@@ -355,7 +611,9 @@ import { LicenceService } from '../../../competition/licence.service';
         if (player) {
           const updated = PlayerFactory.update(player, data);
           if (file) {
-            updated.avatar = file.originalname; // sera remplacé par URL Cloudinary si besoin
+            const imageUrl = await this.cloudinaryService.upload(file, 'players');
+            updated.avatar = imageUrl;
+            updated.photoUrl = imageUrl;
           }
           return await this.playerRepository.players.update(updated);
         }

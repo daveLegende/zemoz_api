@@ -15,10 +15,26 @@ export abstract class MVPFactory {
 
     static getMvp(mvp: MVP) {
         if (!mvp) return null;
+        const account = mvp.account as any;
+        const publicAccount = account ? {
+            id: account.id,
+            firstname: account.firstname,
+            lastname: account.lastname,
+            email: account.email,
+            phone: account.phone,
+            solde: account.solde,
+            sex: account.sex,
+            country: account.country,
+            isActivated: account.isActivated,
+            avatar: account.avatar,
+            platformRole: account.platformRole,
+            createdAt: account.createdAt,
+            updatedAt: account.updatedAt,
+        } : null;
 
         return {
             id: mvp.id,
-            account: mvp.account,
+            account: publicAccount,
             match: mvp.match,
             inscription: mvp.inscription,
             amount: mvp.amount,

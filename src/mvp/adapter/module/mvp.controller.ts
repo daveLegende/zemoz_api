@@ -29,6 +29,7 @@ import { DocMvpOutputDto, MvpAccountDto } from '../dto';
 import { AccountGuard } from '../../../account/adapter/guard/account.guard';
 import { PaginationQueryDTO } from '../../../_shared/adapter/dto';
 import { PaginatedResult, mapPaginated } from '../../../_shared/domain/pagination';
+import { Public } from '../../../_shared/adapter/decorator/custom.decorator';
 
 @ApiTags('Mvps management')
 @ApiBearerAuth()
@@ -41,6 +42,7 @@ export class MVPController implements IMVPController {
   ) { }
 
   @Get(':id')
+  @Public()
   @ApiOperation({
     summary: 'One mvp',
     description: 'Fetch one mvp by ID',
@@ -56,6 +58,7 @@ export class MVPController implements IMVPController {
   }
 
   @Get()
+  @Public()
   @ApiOperation({
     summary: 'All mvps',
     description: 'Fetch all mvps',
@@ -67,6 +70,7 @@ export class MVPController implements IMVPController {
   }
 
   @Get('match/:id')
+  @Public()
   @ApiOperation({
     summary: 'Mvps by match',
     description: 'Fetch all mvps for a given match',
@@ -85,6 +89,7 @@ export class MVPController implements IMVPController {
   }
 
   @Get('tournoi/:id')
+  @Public()
   @ApiOperation({
     summary: 'Mvps by tournoi',
     description: 'Fetch all mvps for a given tournament',

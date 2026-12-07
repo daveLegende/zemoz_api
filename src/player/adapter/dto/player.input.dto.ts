@@ -1,4 +1,9 @@
-import { ApiProperty, PartialType } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  OmitType,
+  PartialType,
+} from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsInt,
@@ -14,7 +19,7 @@ export class PlayerAccoutDTO {
   @IsString()
   name: string;
 
-  @ApiProperty({ type: Number, name: 'age', required: false })
+  @ApiPropertyOptional({ type: Number, name: 'age' })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -35,13 +40,13 @@ export class PlayerAccoutDTO {
   @IsUUID()
   team: string;
 
-  @ApiProperty({ type: Number, name: 'numeroMaillot', required: false })
+  @ApiPropertyOptional({ type: Number, name: 'numeroMaillot' })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   numeroMaillot?: number;
 
-  @ApiProperty({ type: String, name: 'poste', required: false })
+  @ApiPropertyOptional({ type: String, name: 'poste' })
   @IsOptional()
   @IsString()
   poste?: string;
@@ -62,6 +67,20 @@ export class UpdatePlayerDTO extends PartialType(PlayerAccoutDTO) {
   @IsUUID()
   id: string;
 }
+
+export class CreateTournamentPlayerDTO extends OmitType(PlayerAccoutDTO, [
+  'team',
+  'avatar',
+] as const) {
+  @ApiPropertyOptional({ type: String, format: 'binary', name: 'image' })
+  @IsOptional()
+  @IsString()
+  image?: string;
+}
+
+export class UpdateTournamentPlayerDTO extends PartialType(
+  CreateTournamentPlayerDTO,
+) {}
 
 export class TeamPlayerInputDTO {
   @ApiProperty({ type: String, name: 'playerId', required: false })

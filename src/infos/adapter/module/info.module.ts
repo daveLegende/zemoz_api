@@ -8,6 +8,7 @@ import { AuthApiModule } from '../../../account/framework/API';
 import { AdminAuthApiModule } from '../../../account/framework/API';
 import { AdminRepositoryModule } from '../../../account/framework/database/admin.repository.module';
 import { CloudinaryModule } from '../../../shared/infrastructure/cloudinary/cloudinary.module';
+import { InfoOrganizationGuard } from '../guard/info-organization.guard';
 
 
 @Module({
@@ -20,7 +21,10 @@ import { CloudinaryModule } from '../../../shared/infrastructure/cloudinary/clou
     CloudinaryModule,
   ],
   controllers: [InfoController],
-  providers: [{ provide: IInfoService, useClass: InfoService }],
+  providers: [
+    { provide: IInfoService, useClass: InfoService },
+    InfoOrganizationGuard,
+  ],
   exports: [IInfoService, InfoRepositoryModule],
 })
 export class InfoModule {}

@@ -21,7 +21,7 @@ import {
     ApiBearerAuth,
   } from '@nestjs/swagger';
   import { FileInterceptor } from '@nestjs/platform-express';
-  import { diskStorage } from 'multer';
+  import { memoryStorage } from 'multer';
   import { Express } from 'express';
   import { IDParamDTO } from '../../../_shared/adapter/dto';
 import { PaginationQueryDTO } from '../../../_shared/adapter/dto/pagination.dto';
@@ -29,7 +29,6 @@ import { PaginatedResult, mapPaginated } from '../../../_shared/domain/paginatio
   import { BaseConfig } from '../../../_shared/config/base.config';
 import { UpdateTournoiDTO } from '../dto';
 import { Tournoi } from '../../domain';
-import { RegisterAccoutDTO, DocUserOutputDTO } from '../../../account/adapter/dto';
 import { TournoiFactory } from '../tournoi.factory';
 import { ITournoiController, ITournoiService } from '../../app/module';
 import { TournoiAccoutDTO } from '../dto';
@@ -88,10 +87,7 @@ export class TournoiController implements ITournoiController {
   // @HasPermission(AccessEnum.CAN_CREATE_USER)
   @UseInterceptors(
     FileInterceptor('logo', {
-      storage: diskStorage({
-        destination: BaseConfig.setFilePath,
-        filename: BaseConfig.editFileName,
-      }),
+      storage: memoryStorage(),
       fileFilter: BaseConfig.imageFileFilter,
     }),
   )
@@ -99,12 +95,13 @@ export class TournoiController implements ITournoiController {
   @ApiOperation({
     summary: 'Create Tournoi',
   })
-  @ApiBody({ type: RegisterAccoutDTO })
-  @ApiResponse({ type: DocUserOutputDTO })
+  @ApiBody({ type: TournoiAccoutDTO })
+  @ApiResponse({ type: DocTournoiOutputDTO })
   async create(
     @Body() data: TournoiAccoutDTO,
+    @UploadedFile() file?: Express.Multer.File,
   ): Promise<Tournoi> {
-    const tournoi = await this.tournoiService.add(data);
+    const tournoi = await this.tournoiService.add(data, file);
     if (tournoi) return TournoiFactory.getTournoi(tournoi);
   }
 

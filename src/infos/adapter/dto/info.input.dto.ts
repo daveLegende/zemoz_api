@@ -1,5 +1,5 @@
-import { ApiProperty, PartialType } from "@nestjs/swagger";
-import { IsArray, IsOptional, IsString, IsUUID } from "class-validator";
+import { ApiProperty, PartialType } from '@nestjs/swagger';
+import { IsOptional, IsString, IsUUID } from 'class-validator';
 
 export class InfoAccountDto {
 
@@ -8,7 +8,6 @@ export class InfoAccountDto {
     
     @ApiProperty({
         type: String,
-        name: 'titre de la Info',
         description: 'exemple Info A',
         uniqueItems: true,
     })
@@ -17,11 +16,18 @@ export class InfoAccountDto {
 
     @ApiProperty({
         type: String,
-        name: 'description de la Info',
         description: 'description',
     })
     @IsString()
     desc: string;
+
+    @ApiProperty({
+        type: String,
+        format: 'uuid',
+        description: 'Identifiant du tournoi auquel cette info est rattachée',
+    })
+    @IsUUID()
+    tournoiId: string;
 }
 
 export class UpdateInfoDTO extends PartialType(InfoAccountDto) {

@@ -21,6 +21,13 @@ yarn-error.log*
 # upload images
 upload/
 
+# Local runtime data and generated files
+/persist/api-key.json
+/tmp/
+/src.zip
+/prompt.txt
+/docs
+
 src/mock_dataset.json
 src/seed_database.ts
 

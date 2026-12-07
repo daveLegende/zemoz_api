@@ -76,7 +76,7 @@ export class AccountGuard implements CanActivate {
 
       return true;
     } catch (error) {
-      this.logger.warn(`AccountAuth failed: ${error.message}`);
+      this.logger.warn('Account authentication failed');
       if (error instanceof ForbiddenException) throw error;
       throw new UnauthorizedException(error.message);
     }

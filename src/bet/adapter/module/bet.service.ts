@@ -90,25 +90,20 @@ export class BetService implements IBetService {
       const createdBets: Bet[] = [];
 
       for (const betData of bets) {
+        const scopedBetData = {
+          ...betData,
+          matchId: betData.matchId ?? matchId,
+          competitionId: betData.competitionId ?? competitionId,
+        };
+
         // Validation métier pour chaque bet
-        this.validateBet(betData);
+        this.validateBet(scopedBetData);
 
-        const config = MARKET_CONFIG[betData.category];
-
-        // Vérifier unicité du market pour ce match
-        const existed = await this.betsRepository.bets.find({
-          where: {
-            category: betData.category,
-            match: match ? { id: matchId } : null,
-            competition: competition ? { id: competitionId } : null,
-          },
-        });
-
-        if (existed) {
-          throw new ConflictException(
-            `Le marché ${betData.category} existe déjà pour ce match / compétition`
-          );
-        }
+        await this.assertMarketDoesNotExist(
+          betData.category,
+          match,
+          competition,
+        );
 
         // Création du bet via la factory
         const bet = BetFactory.create({
@@ -125,6 +120,11 @@ export class BetService implements IBetService {
       return createdBets;
 
     } catch (error) {
+      if (this.isDuplicateMatchResultError(error)) {
+        throw new ConflictException(
+          'Le marché MATCH_RESULT existe déjà pour ce match',
+        );
+      }
       this.logger.error(error.message, 'ERROR::betservice.addMultiple');
       throw error;
     }
@@ -156,19 +156,7 @@ export class BetService implements IBetService {
       }
 
       // 4️⃣ Vérifier unicité du market
-      const existed = await this.betsRepository.bets.findOne({
-        where: {
-          category: data.category,
-          match: match ?? null,
-          competition: competition ?? null,
-        },
-      });
-
-      if (existed) {
-        throw new ConflictException(
-          'Ce marché existe déjà pour ce match / compétition'
-        );
-      }
+      await this.assertMarketDoesNotExist(data.category, match, competition);
 
       // 5️⃣ Création du bet
       const bet = BetFactory.create({
@@ -181,9 +169,59 @@ export class BetService implements IBetService {
       return await this.betsRepository.bets.create(bet);
 
     } catch (error) {
+      if (this.isDuplicateMatchResultError(error)) {
+        throw new ConflictException(
+          'Le marché MATCH_RESULT existe déjà pour ce match',
+        );
+      }
       this.logger.error(error.message, 'ERROR::betservice.add');
       throw error;
     }
+  }
+
+  private async assertMarketDoesNotExist(
+    category: CategoryName,
+    match: Match | null,
+    competition: Tournoi | null,
+  ): Promise<void> {
+    const config = MARKET_CONFIG[category];
+    const where = config.requiresMatch
+      ? match
+        ? { category, match: { id: match.id } }
+        : null
+      : competition
+        ? { category, competition: { id: competition.id } }
+        : null;
+
+    if (!where) {
+      throw new BadRequestException(
+        'Un match ou une compétition est requis pour ce marché',
+      );
+    }
+
+    const existed = await this.betsRepository.bets.findOne({ where });
+
+    if (existed) {
+      throw new ConflictException(
+        `Le marché ${category} existe déjà pour ce match / compétition`,
+      );
+    }
+  }
+
+  private isDuplicateMatchResultError(error: unknown): boolean {
+    if (!error || typeof error !== 'object' || !('driverError' in error)) {
+      return false;
+    }
+
+    const driverError = error.driverError;
+    if (!driverError || typeof driverError !== 'object') {
+      return false;
+    }
+
+    return (
+      'constraint' in driverError &&
+      driverError.constraint === 'UQ_bets_match_result_match_active'
+    );
   }
 
 

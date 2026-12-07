@@ -1,5 +1,5 @@
 import { ICreateArbitreDTO, IUpdateArbitreDTO } from "../app/dto";
-import { Arbitre } from "../domain";
+import { Arbitre, RoleArbitre } from "../domain";
 
 export abstract class ArbitreFactory {
     static async create(data: ICreateArbitreDTO): Promise<Arbitre> {
@@ -8,6 +8,7 @@ export abstract class ArbitreFactory {
         arbitre.name = data.name;
         arbitre.phone = data.phone;
         arbitre.avatar = data.avatar;
+        arbitre.role = data.role ?? RoleArbitre.PRINCIPAL;
 
         return arbitre;
     }

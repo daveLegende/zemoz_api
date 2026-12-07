@@ -5,6 +5,7 @@ import { Bet } from '../../bet/domain';
 export class Tournoi extends ITimestamp {
   id: string;
   name: string;
+  logo?: string;
   editionName?: string;
   edition?: number;
   annee?: Date;

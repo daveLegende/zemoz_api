@@ -35,7 +35,7 @@ export class MVPService implements IMVPService {
       return await paginateQuery(this.mvpRepository.mvps, query, {
         where,
         relations: {
-          user: true,
+          account: true,
           match: { tournoi: true },
           inscription: { player: true, team: true },
         },
@@ -51,7 +51,7 @@ export class MVPService implements IMVPService {
       return await paginateQuery(this.mvpRepository.mvps, query, {
         where: { match: { id: matchId } },
         relations: {
-          user: true,
+          account: true,
           match: { tournoi: true },
           inscription: { player: true, team: true },
         },
@@ -67,7 +67,7 @@ export class MVPService implements IMVPService {
       return await paginateQuery(this.mvpRepository.mvps, query, {
         where: { match: { tournoi: { id: tournoiId } } },
         relations: {
-          user: true,
+          account: true,
           match: { tournoi: true },
           inscription: { player: true, team: true },
         },
@@ -107,7 +107,7 @@ export class MVPService implements IMVPService {
     try {
       const { userId, matchId, teamPlayerId, playerId } = data;
 
-      this.logger.log(`Vote MVP reçu : ${JSON.stringify(data)}`);
+      this.logger.log('Vote MVP reçu');
 
       // 🔒 Lock pessimiste pour éviter double vote / double débit
       const user = await queryRunner.manager.findOne(UserEntity, {
