@@ -27,6 +27,7 @@ upload/
 /src.zip
 /prompt.txt
 /docs
+/upload
 
 src/mock_dataset.json
 src/seed_database.ts
