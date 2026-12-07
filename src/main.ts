@@ -99,8 +99,8 @@ async function bootstrap() {
     };
     app.enableCors({
       origin: process.env.NODE_ENV === 'production'
-        ? ['https://www.petitpoto.pro']
-        : ['https://www.petitpoto.pro', 'http://localhost:8080', 'http://127.0.0.1:8080'],
+        ? ['https://www.petitpoto.pro', 'https://petitpotopro-panel.vercel.app/login']
+        : ['https://www.petitpoto.pro', 'http://localhost:8080', 'http://127.0.0.1:8080', 'https://petitpotopro-panel.vercel.app/login'],
       methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
       credentials: true,
       allowedHeaders: [
