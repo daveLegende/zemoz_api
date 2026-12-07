@@ -251,7 +251,7 @@ import { isUUID } from 'class-validator';
 @WebSocketGateway({
   transports: ['websocket'],
   cors: {
-    origin: ['http://localhost:8080', 'https://www.petitpoto.pro', 'https://petitpoto-panel.vercel.app'],
+    origin: ['http://localhost:8080', 'https://www.petitpoto.pro', 'https://petitpotopro-panel.vercel.app'],
     credentials: true,
   },
 })
